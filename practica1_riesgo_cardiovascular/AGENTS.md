@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Instrucciones para cualquier agente de IA que trabaje en este repositorio (GitHub Copilot, Claude Code u otros). Responde en español. Los términos técnicos habituales se pueden dejar en inglés.
+Instrucciones para cualquier agente de IA (GitHub Copilot, Claude Code u otros) que trabaje en esta carpeta, la de la práctica 1. Las reglas comunes a todas las prácticas están en el [`AGENTS.md` de la raíz](../AGENTS.md). Responde en español. Los términos técnicos habituales se pueden dejar en inglés.
 
 ## Propósito del proyecto
 

@@ -2,6 +2,8 @@
 
 Práctica 1 de Machine Learning · Máster en Inteligencia Artificial · Universidad de Murcia · Curso 2026/2027
 
+> El repositorio reúne las prácticas de la asignatura ([README de la raíz](../README.md)), y esta carpeta es la práctica 1, con su propio entorno. Se entregó el 15 de noviembre de 2026, cuando estaba en la raíz del repositorio. Ese estado se conserva en la etiqueta [`entrega-practica1`](https://github.com/enzocastrozn/machine_learning/tree/entrega-practica1). Todos los comandos de este README se ejecutan **dentro de esta carpeta**.
+
 | Autores | GitHub |
 |---|---|
 | Enzo Castro | [enzocastrozn](https://github.com/enzocastrozn) |
@@ -62,7 +64,7 @@ Todos los modelos comparten:
 ## Estructura del repositorio
 
 ```text
-machine_learning/
+practica1_riesgo_cardiovascular/
 ├── data/
 │   ├── enfermedad_cardiovascular.csv    # Dataset original de la práctica
 │   └── datos.csv                        # Datos limpios y codificados, sin imputar (los genera eda_rodrigo.ipynb)
@@ -104,7 +106,7 @@ Instalación probada con **Python 3.12** en Windows 11 y en Ubuntu 24.04 (WSL). 
 
 ```bash
 git clone https://github.com/enzocastrozn/machine_learning.git
-cd machine_learning
+cd machine_learning/practica1_riesgo_cardiovascular
 ```
 
 ### Opción A: con uv
@@ -184,13 +186,13 @@ En WSL hay que instalarlo aparte: el uv de Windows no sirve dentro de Linux.
 
 ```bash
 git clone https://github.com/enzocastrozn/machine_learning.git
-cd machine_learning
+cd machine_learning/practica1_riesgo_cardiovascular
 uv sync
 ```
 
 `uv sync` descarga Python 3.12 si hace falta, crea `.venv` e instala las versiones de `uv.lock`. No ejecutes `uv init`: el proyecto ya está creado.
 
-Para ejecutar notebooks en VS Code, abre la carpeta `machine_learning` como raíz y elige **Select Kernel → Python Environments → `.venv`**.
+Para ejecutar notebooks en VS Code, abre la carpeta `practica1_riesgo_cardiovascular` como raíz y elige **Select Kernel → Python Environments → `.venv`**.
 
 ### Windows y Linux / WSL: qué cambia
 
