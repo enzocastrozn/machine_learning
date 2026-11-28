@@ -1,0 +1,16 @@
+[project]
+name = "practica2-demanda-electrica"
+version = "0.1.0"
+description = "Predicción de la demanda eléctrica diaria en España a 7 días (Práctica 2 de Machine Learning, Universidad de Murcia)"
+requires-python = "==3.12.*"
+dependencies = [
+    "holidays>=0.109",
+    "ipykernel>=7.4.0",
+    "jupyter>=1.1.1",
+    "lightgbm>=4.7.0",
+    "matplotlib>=3.11.2",
+    "scikit-learn>=1.9.1",
+    "seaborn>=0.13.2",
+    "skforecast==0.27.0",
+    "statsmodels>=0.15.0",
+]
