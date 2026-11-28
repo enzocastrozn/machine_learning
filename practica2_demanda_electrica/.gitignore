@@ -1,0 +1,9 @@
+# Auxiliares de LaTeX (la memoria se compila en local o en Overleaf)
+*.aux
+*.blg
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+*.synctex.gz

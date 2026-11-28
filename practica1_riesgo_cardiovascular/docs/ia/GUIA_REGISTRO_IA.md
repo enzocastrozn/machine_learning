@@ -12,7 +12,7 @@ Cada miembro tiene su propio archivo, así que nadie pisa el trabajo de los dem�
 
 | Herramienta | Cómo se registra | Qué tienes que hacer |
 |---|---|---|
-| **Claude Code** | Automático: un hook guarda cada prompt, el modelo y la respuesta final | Abrir el repositorio como carpeta raíz y aceptar la confianza en el proyecto la primera vez |
+| **Claude Code** | Automático: un hook guarda cada prompt, el modelo y la respuesta final | Abrir la carpeta `practica1_riesgo_cardiovascular` como carpeta raíz y aceptar la confianza en el proyecto la primera vez |
 | **GitHub Copilot, modo agente** | El agente sigue la regla de [`AGENTS.md`](../../AGENTS.md) y escribe la entrada | Comprobar en la primera petición que se ha creado la entrada |
 | **GitHub Copilot, modo pregunta** o **chats web** (ChatGPT, Claude.ai…) | A mano | Copiar el prompt y la respuesta con la [plantilla](#plantilla-de-una-entrada) |
 
