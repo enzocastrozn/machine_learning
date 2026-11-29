@@ -38,8 +38,10 @@ practica2_demanda_electrica/
 ├── scripts/
 │   └── registrar_prompt_ia.py           # Guarda los prompts en el registro de IA
 ├── src/
+│   ├── evaluacion.ipynb                 # Presenta y prueba la evaluación común con los modelos de referencia
 │   └── utils/
-│       ├── constantes.py                # Semilla, horizonte, zona horaria, cortes y rutas comunes
+│       ├── constantes.py                # Semilla, horizonte, zona horaria, cortes, esquema de evaluación y rutas
+│       ├── evaluacion.py                # Evaluación común: backtesting, métricas, baselines, sobreajuste, tests e intervalos
 │       └── series.py                    # Carga de los datos y paso de horas a días
 ├── .claude/settings.json                # Hooks del registro de IA en Claude Code
 ├── AGENTS.md                            # Instrucciones para agentes de IA
