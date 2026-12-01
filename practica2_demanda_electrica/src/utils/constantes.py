@@ -7,9 +7,9 @@ frecuencia = "D"                 # la serie objetivo es diaria
 zona_horaria = "Europe/Madrid"   # hora peninsular, la de los datos de REE
 objetivo = "demanda_real"        # columna que se predice
 
-# Por decidir en grupo, y justificar en docs/evolucion_planteamiento.md (fechas "AAAA-MM-DD"):
-inicio_test = None               # primer día del conjunto de test
-inicio_validacion = None         # primer día que se predice en el backtesting
+# Decididas en grupo (justificación en docs/evolucion_planteamiento.md, sección 3)
+inicio_test = "2023-01-01"       # primer día del conjunto de test: todo 2023
+inicio_validacion = "2022-01-01" # primer día que se predice en el backtesting: el primer entrenamiento es 2021
 
 # Esquema de evaluación común (lo usan las funciones de src/utils/evaluacion.py)
 periodo_estacional = 7           # m del naïve estacional y del MASE: ciclo semanal (a confirmar con el EDA)
