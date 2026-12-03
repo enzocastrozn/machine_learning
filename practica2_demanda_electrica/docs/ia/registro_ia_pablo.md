@@ -66,3 +66,226 @@ machine_learning/
 Compruebo que los cambios están correctamente estructurados y los subo.
 
 ---
+## 2026-12-01 13:01:55 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 1f47a7eb
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file c:\Users\pablo\Documents\master_ia_umu\machine_learning\practica\entregas\machine_learning\practica2_demanda_electrica\src\calidad_datos.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Quiero que me ayudes a crear una función que me permita evaluar por columnas bloques de valores nulos a lo largo del tiempo en un dataset. Permitiendome identificar cuantos bloques hay sin datos, el tiempo en el que están vacío, inicio y fin de sus datos a lo largo del tiempo
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.333)
+
+**Respuesta final**
+
+````markdown
+Como prefieres que te guíe antes que darte la solución hecha, te doy la técnica clave, un esqueleto y las decisiones que tienes que tomar tú. El registro de IA ya ha guardado este prompt con el hook, así que no he añadido nada.
+
+## La técnica: etiquetar cada racha
+
+El truco habitual en pandas es dar un identificador a cada racha de valores consecutivos. Para eso se marca cada fila en la que la serie pasa de «nulo» a «no nulo» o al revés, y se acumulan esas marcas:
+
+```
+valor:   10   NaN  NaN  12   NaN  15
+nulo:     F    T    T    F    T    F
+cambia:   T    T    F    T    T    T     # nulo != nulo.shift()
+bloque:   1    2    2    3    4    5     # cambia.cumsum()
+```
+
+Si te quedas solo con las filas nulas, cada valor distinto de `bloque` es un hueco (aquí el 2 y el 4). Con un `groupby(bloque)` sacas el inicio (`min` del índice), el fin (`max`) y el número de registros (`size`).
+
+## Esqueleto
+
+```python
+def bloques_nulos(df, freq):
+    """Una fila por cada bloque de nulos consecutivos de cada columna."""
+    # Rejilla completa: una hora sin fila también es un hueco (decisión 1)
+    rejilla = pd.date_range(df.index.min(), df.index.max(), freq=freq)
+    df = df.reindex(rejilla)
+    paso = pd.tseries.frequencies.to_offset(freq)
+
+    filas = []
+    for col in df.columns:
+        nulo = df[col].isna()
+        bloque = (nulo != nulo.shift()).cumsum()      # nuevo id cada vez que cambia nulo/no nulo
+        # TODO: filtra nulo == True, agrupa por bloque y saca inicio, fin y nº de registros
+        # TODO: duración = fin - inicio + paso (el último registro también cuenta)
+        # TODO: posición del bloque: "inicial", "interior" o "final" (decisión 2)
+        ...
+    return pd.DataFrame(filas)
+```
+
+El resumen por columna que pides sale de esa tabla con un `groupby("columna")`: número de bloques, horas totales sin datos y bloque más largo. Para el inicio y el fin de los datos de cada columna tienes `df[col].first_valid_index()` y `last_valid_index()`.
+
+## Decisiones que tienes que tomar tú
+
+1. **¿Una hora que no tiene fila cuenta como nulo?** `isna()` solo ve los NaN de las filas que existen. Si falta la fila entera, no lo detecta. `auditar_horario` ya te dice si faltan horas: compruébalo con tus datos antes de decidir si hace falta el `reindex`.
+2. **¿Tratas igual los huecos de los extremos que los interiores?** Un bloque al principio de la serie puede significar que la tecnología todavía no existía o no se publicaba, y uno al final, que se dejó de publicar. Ninguno de los dos es un hueco que se pueda rellenar. Pregúntate qué harías con cada tipo. Ojo: si luego imputas un hueco, solo puedes usar información anterior al día t.
+3. **¿La duración es el número de registros o el tiempo real?** Con el cambio de hora hay días de 23 y 25 horas. Como el índice horario lleva zona horaria, `fin - inicio` da el tiempo real transcurrido. Piensa si eso es lo que quieres comparar entre columnas.
+4. **¿Es nulo todo lo que falta?** Una fuente de generación que no publica puede venir como 0 en lugar de NaN. Esta función no lo detectaría. ¿Merece la pena una variante que busque rachas de ceros?
+5. **¿Dónde va la función?** Si la metes en [series.py](src/utils/series.py), sirve para el fichero horario (`freq="h"`) y para el diario (`freq="D"`). Pero es un archivo común, así que tus compañeros deberían saberlo.
+
+Si quieres, escribe tú los `TODO` y te los reviso. Si prefieres que te dé la versión completa comentada, también te la paso.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-01 13:18:50 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 1f47a7eb
+
+**Prompt literal**
+
+````text
+A ver, creo que no me hace falta una función tan generalista, vamos por partes:
+
+1.auditar_horario dice que no faltan horas y tampoco hay repetidas, así que no hace falta reindex ni freq. Me basta con isna().
+2. no los quiero en la función. En el resumen por columna ya pongo el primer y el último dato con first_valid_index() y last_valid_index(), y con eso veo si una columna empieza tarde o acaba antes.
+3. como no faltan filas, me vale el número de registros (horas con NaN). Los días de 23 y 25 horas los trataré en la tabla diaria, no aquí.
+4. lo miro más adelante cuando me ponga con valores raros, no en esta función.
+5. va en el notebook, no en @src/utils/series.py  dado que es una herramienta de análisis que solo uso yo, y no quiero meter en el código común algo que los demás no necesitan.
+
+Así que lo simplifico: la función recibe una sola Series y devuelve un DataFrame con una fila por bloque (inicio, fin, horas). Fuera de la función, montamos el resumen con un bucle o algo conteniendo: horas sin dato, número de bloques, bloque más largo, primer dato y último dato.
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.333)
+
+**Respuesta final**
+
+````markdown
+La he probado con tu fichero horario y funciona. Las horas sin dato de cada columna coinciden con `h.isna().sum()`. Con una serie sin nulos, la función devuelve una tabla vacía con sus tres columnas, así que el bucle no falla. No he tocado el notebook porque lo tienes abierto y podría pisar cambios sin guardar. Aquí tienes las dos celdas para pegarlas.
+
+**Celda 1: la función**
+
+```python
+def bloques_nulos(s):
+    """Una fila por cada bloque de horas seguidas sin dato en la serie s: inicio, fin y número de horas."""
+    nulo = s.isna()
+    bloque = (nulo != nulo.shift()).cumsum()      # id nuevo cada vez que se pasa de nulo a no nulo o al revés
+    instantes = s.index.to_series()[nulo]         # solo los instantes sin dato, que son los que forman los bloques
+    return (instantes.groupby(bloque[nulo])       # agrupa las horas nulas que comparten id
+            .agg(inicio="min", fin="max", horas="size")
+            .reset_index(drop=True))              # el id del bloque no aporta nada, se descarta
+```
+
+**Celda 2: el resumen por columna**
+
+```python
+filas = []
+for col in h.columns:
+    b = bloques_nulos(h[col])
+    filas.append({
+        "columna": col,
+        "horas_sin_dato": b["horas"].sum(),
+        "n_bloques": len(b),
+        "bloque_mas_largo": b["horas"].max(),     # NaN si la columna no tiene huecos
+        "primer_dato": h[col].first_valid_index(),
+        "ultimo_dato": h[col].last_valid_index(),
+    })
+resumen_nulos = pd.DataFrame(filas).set_index("columna")
+resumen_nulos
+```
+
+Por qué está hecho así:
+
+- **`s.index.to_series()`:** para agrupar necesitas los instantes como valores, no como índice. Así `min` y `max` devuelven el inicio y el fin de cada bloque.
+- **`bloque[nulo]`:** sirve de clave del `groupby` y se alinea por índice con `instantes`. Por eso las dos tienen que filtrarse con la misma máscara.
+- **`horas="size"`:** cuenta las filas del bloque. Vale porque has comprobado que no faltan horas: cada fila es una hora.
+- **`bloque_mas_largo` sale como `float`** porque las columnas sin huecos dan NaN, y una columna entera con NaN no puede ser `int`. Si quieres verla como entero, añade `.fillna(0).astype(int)`. Pero con el NaN se distingue mejor una columna que no tiene huecos.
+
+Para ver los bloques de una columna concreta, basta con `bloques_nulos(h["demanda_real"])`. Al revisarlos, fíjate en si los bloques empiezan y terminan siempre a la misma hora.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-02 21:17:06 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 1f47a7eb
+
+**Prompt literal**
+
+````text
+Vale, ya los añadí, ahora me gustaría decidir con qué datos podría rellenar las horas de la columna demanda_real con valores vacíos antes de pasar a días. Revisa las conclusiones que ya tengo en el notebook, porque parece tener sentido rellenar con la demanda prevista pero para demostrarlo quiero hacer distintas simulaciones en 2021-2022 viendo los errores con otras alternativas borrando las horas de 04:00 a 20:00 y comparando la media del día con la verdadera.
+
+Se me ocurre probar a rellenar con la media de los 7 horas que se descartan (dejarlo como está) , interpolación lineal, la media del mismo día de la semana anterior y el cociente de la media de las 7 horas de hoy por la media competa de hace 7 días entre la media de esas 7 horas hace 7 días. No se si se te ocurre alguna más con la que comparar mi hipótesis.
+
+No mires 2023 que es el año de test, todos los candidatos tienen que evaluar sobre los mísmos días para que sean comparables y si es posible usa código vectorizado de pandas. Quiero saber el número días de prueba y cómo cambia la demanda. También quiero ver una tabla ordenada que me permita comparar los errores entre distintas aproximaciones para elegir entre ellas.
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.334)
+
+**Respuesta final**
+
+````markdown
+He añadido la simulación a la sección 2.5 en cinco celdas. Al ejecutar una copia del notebook, las cinco funcionan. Tu hipótesis se confirma: la prevista es el mejor relleno con mucha diferencia. En tu notebook todavía no hay resultados: tienes que ejecutar las celdas tú.
+
+He hecho una copia del notebook antes de tocarlo, porque no está en git: `C:\Users\pablo\AppData\Local\Temp\claude\f1fedc7b81d87f94\1f47a7eb-1b6e-43d1-87dd-a883d038883d\scratchpad\calidad_datos_copia.ipynb`. Si VS Code te avisa de que el archivo ha cambiado en disco, recárgalo.
+
+## Qué hacen las celdas
+
+1. **Tabla día × hora:** pasa 2021-2022 a una fila por día y una columna por hora. 2023 no se toca. Los cuatro días de cambio de hora se descartan, porque no tienen 24 horas.
+2. **Candidatos:** calcula la media diaria de cada método, sin bucles. Además de tus cinco métodos, he añadido cuatro para contrastarlos:
+   - **`programada`:** la otra previsión, casi igual que la prevista.
+   - **`prevista_corregida`:** la prevista más su error medio en las 7 horas conocidas del día.
+   - **`copia_horaria_semana`:** las 17 horas de hace 7 días, sin reescalar.
+   - **`cociente_dia_anterior`:** tu cociente, pero con el día anterior en lugar de con el de hace 7 días.
+
+   Tu cociente equivale a copiar las 17 horas de hace 7 días y multiplicarlas por `media_7h / media_7h(d-7)`. Por eso la copia sin reescalar sirve para medir cuánto aporta ese ajuste de nivel.
+3. **Días de prueba y escala de la demanda.**
+4. **Tabla de errores,** ordenada por MAE.
+5. **Errores por año y por tipo de día,** y los peores días del cociente.
+
+## Resultados
+
+**Días de prueba:** de los 730 días, quedan 697 comunes a todos los métodos:
+
+| Paso | Días |
+|---|---|
+| 2021-2022 | 730 |
+| Con 24 horas (sin cambio de hora) | 726 |
+| Con las 24 horas reales (sin huecos) | 722 |
+| Con todos los candidatos calculables | 697 |
+
+En el último paso se pierden los primeros días de 2021 y los días cuyo día de hace 7 días no está completo.
+
+**Cómo cambia la demanda:** la media diaria es de 29.105 MW, con una desviación de 2.734 MW, y va de 20.692 a 36.930 MW. De un día al siguiente cambia unos 1.616 MW, y respecto a hace 7 días, 1.262 MW.
+
+| Método | MAE (MW) | MAPE | Sesgo (MW) | Peor día (MW) |
+|---|---|---|---|---|
+| **prevista** | **34** | **0,12 %** | −21 | 188 |
+| programada | 38 | 0,13 % | 3 | 212 |
+| prevista_corregida | 58 | 0,20 % | 3 | 352 |
+| cociente_semana | 366 | 1,27 % | −9 | 5.457 |
+| copia_horaria_semana | 979 | 3,41 % | 41 | 9.492 |
+| cociente_dia_anterior | 987 | 3,46 % | 6 | 4.050 |
+| semana_anterior | 1.262 | 4,39 % | 57 | 11.228 |
+| interpolacion | 1.459 | 4,85 % | −1.363 | 3.598 |
+| media_7h | 1.955 | 6,51 % | −1.887 | 4.472 |
+
+Antes de escribir tu conclusión, piensa en estas preguntas:
+
+- **¿Por qué corregir la prevista con su error en las 7 horas nocturnas la empeora?** ¿Se equivoca igual de noche que de día?
+- **¿Por qué la interpolación y la media de las 7 horas fallan mucho menos en fin de semana** (386 y 477 MW) que de lunes a viernes?
+- **Los seis peores días del cociente coinciden con festivos.** En cuatro, el festivo cae justo una semana antes (1-1, 6-1 dos veces, Viernes Santo de 2021), y el 6-12-2021 es festivo ese mismo día. ¿Corre ese riesgo el 22-5-2021, el día en que el cociente sería el relleno de reserva? Ni ese día ni el 15-5 son festivos nacionales.
+
+## Revisión de tus conclusiones
+
+- **Sección 2.2:** dice «A partir del 1 de junio de **2026**». Debería ser 2021.
+- **Sección 2.4:** el texto da 31 MW y 176 MW «en 2021-2022», y he comprobado que es correcto. Pero la celda que tiene encima calcula sobre los tres años, test incluido, y muestra 35,3 y 205,8. Cámbiala a `h.loc[:"2022"]` para que el código diga lo mismo que el texto y no mire 2023. La diferencia de 2 MW y la correlación de 0,999 entre prevista y programada también son correctas (−1,9 MW y 0,9987).
+- **Sección 2.3:** los saltos más grandes también se calculan sobre los tres años, y los diez que salen son de 2023. Para revisar la calidad de los datos no es grave, pero conviene que el criterio sea el mismo en todo el notebook.
+- **Resumen de la sección 2.6:** las dos cifras se confirman. La media de las 7 horas se queda corta en 1.887 MW de media, y el error medio absoluto (MAE) de la prevista es de 34 MW. Pon de qué métrica es cada cifra y sobre cuántos días (697). Añade también el error del relleno de reserva: 366 MW de MAE, un 1,3 %.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
