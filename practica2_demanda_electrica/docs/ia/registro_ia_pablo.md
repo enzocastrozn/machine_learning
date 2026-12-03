@@ -289,3 +289,60 @@ Antes de escribir tu conclusión, piensa en estas preguntas:
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+## 2026-12-03 20:44:11 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 1f47a7eb
+
+**Prompt literal**
+
+````text
+Acabo de confirmar con mis compañeros las decisiones abiertas que tenía en la sección 5 de mi notebook @src/calidad_datos.ipynb  : 
+1. Vamos a predeciral terminar el día t completo que creo que es lo que más se alinea con el enunciado y lo que ha hecho Rodri en @src/utils/evaluacion.py  y @src/evaluacion.ipynb 
+2. Han aceptado la lista de la sección 5.3 para la selección automática de select_features
+
+Cambia lo que está pendiente de confirmar por esa información que te acabo de dar, fíjate en la propuesta de Rodri @docs/evolucion_planteamiento.md   el shift(7) solo hace falta cuando entran como exógenas en un forecaster recursivo o directo. Y en el 5.3 al final, una línea que diga que la selección automática con select_features. Recuerda actualizar lo descartado y añade las decisiones tomadas en este notebook a la evolución del planteamiento.
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.335)
+
+**Respuesta final**
+
+````markdown
+He actualizado el notebook y `docs/evolucion_planteamiento.md`. No he hecho commit.
+
+## En [calidad_datos.ipynb](src/calidad_datos.ipynb)
+
+- **5.1, momento de predicción:** he quitado «Pendiente de confirmar». Ahora dice que está confirmado con el grupo y que coincide con [evaluacion.py](src/utils/evaluacion.py): cada fold entrena hasta el día t incluido y predice t+1 … t+7.
+- **5.2, tabla de disponibilidad:** el `shift(7)` ya no se aplica a todo. Depende de cómo entre cada variable:
+  - **Como serie del multivariante:** con `ForecasterDirectMultiVariate`, la propuesta de Rodri, cada serie entra con sus propios *lags*, que solo usan valores hasta t. No se desplaza.
+  - **Como exógena de un recursivo o un directo:** con `ForecasterRecursive` o `ForecasterDirect`, skforecast usa el valor del día que se predice, así que se desplaza con `shift(7)`.
+
+  He cambiado la tabla de la 5.2 en consecuencia: `precio_spot` y `gen_*` entran como serie del multivariante, con sus *lags*, o como exógena con `shift(7)`.
+- **5.3:**
+  - **Introducción:** he añadido por qué se miran 7 días de distancia: es el desfase exacto con `shift(7)` y el mayor del multivariante, en t+7.
+  - **Conclusión:** he ajustado el argumento contra la prevista y la programada para que valga con cualquier retardo, y la lista de candidatas para que diga cómo entran según el forecaster.
+  - **Línea final:** «**Confirmado con el grupo:** la selección automática se hace con `select_features` sobre esta lista.»
+- **Sección 6, resumen:**
+  - el momento de predicción aparece como confirmado y con su descartado;
+  - en las variables candidatas he añadido como descartado desplazar 7 días también las series del multivariante;
+  - he añadido una fila para la selección con `select_features`.
+
+He editado el notebook con un script de Python, porque la herramienta Read no puede abrirlo: es demasiado grande, así que tampoco podía usar NotebookEdit. El script solo cambia el texto de esas cinco celdas, y comprueba antes que empiezan como esperaba. El diff son 20 líneas añadidas y 13 quitadas, sin reformatear el resto.
+
+## En [evolucion_planteamiento.md](docs/evolucion_planteamiento.md)
+
+- **Sección 5 nueva** («Calidad de los datos y tabla diaria común (3 de diciembre)») con las decisiones del notebook: demanda diaria, relleno con sus cifras de la simulación, días incompletos, agregación, columnas, valores raros, momento de predicción, cómo entra cada variable y candidatas para `select_features`.
+- **Decisiones pendientes:** quito las cuatro que ya están resueltas: demanda diaria y agregación, momento de predicción, método de selección y `pvpc`. Dejo la del ciclo de 7 días y la de los multivariantes, que sigue siendo una propuesta de Rodri.
+- **Opciones descartadas:** diez filas nuevas de la sección 5.
+
+## Revisa esto
+
+- **«Predecir durante el día t» como opción descartada** es un texto mío, no algo que me hayas dicho que hablasteis. Si no lo valorasteis, quítalo de la 5.1, de la sección 6 y de las opciones descartadas.
+- **La propuesta de multivariantes sigue como pendiente en el documento,** y la 5.2 la cita como «la propuesta». Si en la reunión también la confirmasteis, se puede pasar a decidida.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
