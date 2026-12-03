@@ -86,7 +86,7 @@ def crear_cv(inicio_validacion=None, window_size=None):
         refit=cte.refit,
         fixed_train_size=cte.ventana_fija,
         gap=0,
-        allow_incomplete_fold=True,
+        allow_incomplete_fold=False,          # el resto de 1 día pesaría como una semana en la media por fold y en Wilcoxon
         verbose=False,
     )
 
