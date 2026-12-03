@@ -38,14 +38,24 @@ Cada modelo sigue los mismos pasos: configuración por defecto con el *backtesti
 
 Para que se puedan comparar, los tres usan los mismos grupos de variables (solo lags, lags + calendario y otras series), el mismo *backtesting*, la misma semilla y las mismas métricas. Los grupos se comparan con los modelos por defecto y solo se ajusta con el que salga mejor, para no disparar los tiempos.
 
+## 5. Calidad de los datos y tabla diaria común (3 de diciembre)
+
+El análisis está en `src/calidad_datos.ipynb`, y lo que afecta a todos, en `src/utils/series.py`. Todos partimos de la misma tabla, `series.tabla_diaria()`, que se reconstruye desde los dos CSV originales sin guardar ningún fichero intermedio.
+
+- **Demanda diaria:** la media de las 24 horas (MW). Mantiene la unidad del enunciado. La suma (MWh) cambia un ±4 % artificial en los días de 23 y 25 horas, el doble de lo que se separa un domingo normal de los de una semana antes y una después.
+- **Horas sin demanda real** (6 días, dos por año, de 04:00 a 20:00): se rellenan con la `demanda_prevista` de esa hora. El 22-5-2021, que tampoco tiene prevista, se rellena con la misma hora de la semana anterior, escalada con las horas que sí tienen dato ese día (`rellenar_demanda_real()`). Se eligió con una simulación: en 697 días completos de 2021-2022 se borraron esas horas y se comparó la media del día con la verdadera. La prevista se equivoca 34 MW (0,12 %) y el cociente con la semana anterior, 366 MW (1,3 %). El relleno va en la tabla común, antes de partir, porque no aprende nada de los datos y solo usa información de ese día o de días anteriores.
+- **Días incompletos de las demás columnas:** quedan nulos en la tabla diaria (`a_diario()`), porque una media de pocas horas parece real y está sesgada. Afecta a 6 días de `demanda_prevista` y `demanda_programada`.
+- **Agregación:** la media del día para todas las variables horarias, que son medias de cada hora (MW o €/MWh). La generación ya viene por días.
+- **Columnas:** `gen_fuel_gas` sale de la tabla, porque está vacía. `pvpc` se queda en la tabla, nula hasta el 1-6-2021, pero no entra en los modelos: usarla obligaría a perder 5 de los 12 meses del primer entrenamiento, y el spot está completo.
+- **Valores raros:** el precio 0 y la generación neta negativa se dejan, porque son valores reales.
+- **Momento de predicción:** al terminar el día t, con todas sus horas medidas. Es la lectura directa del enunciado y el esquema de la evaluación común (sección 3).
+- **Qué se conoce en t:** el calendario se conoce para los 7 días y entra como exógena con su valor del día que se predice. Lo demás se conoce como mucho hasta t (los precios, hasta t+1). Como serie de un multivariante entra con sus propios *lags*, sin desplazarla. Como exógena de un recursivo o un directo hay que desplazarla 7 días (`shift(7)`), porque skforecast usa el valor de la exógena del día que se predice.
+- **Variables candidatas para `select_features`:** los retardos de la demanda real, el calendario, `precio_spot` y la generación (el total o las tecnologías, no las dos). La prevista y la programada quedan fuera: tienen correlación 1,00 con la demanda del mismo día, y con cualquier retardo no añaden nada a los de la demanda real. La selección automática decide cuáles se quedan, y la hace cada uno en el notebook de su modelo, con su regresor, porque cada modelo puede aprovechar variables distintas.
+
 ## Decisiones pendientes
 
-- Qué es la demanda diaria y cómo se agrega cada variable de horas a días.
-- En qué momento se predice (el día t) y qué variables existen en ese momento para t+1 … t+7.
 - Confirmar con el EDA que el ciclo estacional es de 7 días (`periodo_estacional` en `constantes.py`, que usan el naïve estacional y el MASE).
 - Cómo se incluyen los modelos multivariantes, que son obligatorios según se aclaró en clase. Propuesta: cada miembro añade la versión multivariante de su modelo (`ForecasterDirectMultiVariate`, solo estrategia directa) y se compara con el mejor univariante, con 1 o 2 retardos de las otras series.
-- Método de selección de variables. Propuesta: `select_features` de skforecast, además de descartar con argumentos.
-- Qué se hace con `pvpc`, que no tiene datos hasta el 1 de junio de 2021.
 
 ## Opciones consideradas y descartadas
 
@@ -65,3 +75,13 @@ Para que se puedan comparar, los tres usan los mismos grupos de variables (solo 
 | Redes (MLP, LSTM) | No | Con unas 700 filas hay poco que ganar, dependen de la semilla y la LSTM necesita Keras en otro entorno | Sección 4 |
 | Modelos estadísticos (ARIMA, ETS) | No | Quedan fuera del enfoque del curso, que aborda la predicción con *machine learning* | Sección 4 |
 | Modelos preentrenados (Chronos, TimesFM) | No | No se han visto en clase y no tienen hiperparámetros que ajustar, que es una de las tareas | Sección 4 |
+| La suma del día (MWh) como demanda diaria | No | Cambia un ±4 % artificial en los días de cambio de hora | Sección 5 |
+| No rellenar las horas sin demanda real (media de las 7 horas que quedan) o interpolarlas | No | Se quedan cortas en 1.887 y 1.363 MW de media: son horas de noche, y una recta no ve el pico del día | Sección 5 |
+| Rellenar con la semana anterior sin escalar, con el cociente del día anterior, con la programada o con la prevista corregida | No | Se equivocan más que la prevista en la simulación: de 38 a 1.262 MW, frente a 34 MW | Sección 5 |
+| Rellenar con la media de los días vecinos | No | Usa días posteriores, que no se conocen en t | Sección 5 |
+| Media del día con las horas que haya | No | Da un valor sesgado que parece real | Sección 5 |
+| Rellenar `pvpc` antes de junio de 2021 o usarla en los modelos | No | La serie no existía; usarla haría perder 5 meses del primer entrenamiento | Sección 5 |
+| Corregir el precio 0 y la generación negativa | No | Son valores reales | Sección 5 |
+| Prevista y programada como variables | No | No se conocen para todo el horizonte, y con retardo repiten la demanda real | Sección 5 |
+| Predecir durante el día t | No | El día t estaría a medias y habría que partir de t−1, con un día menos de información | Sección 5 |
+| Desplazar 7 días también las series del multivariante | No | Sus *lags* ya solo usan valores hasta t: se perdería la información de los 7 días más recientes | Sección 5 |
