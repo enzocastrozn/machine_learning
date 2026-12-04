@@ -52,6 +52,19 @@ El análisis está en `src/calidad_datos.ipynb`, y lo que afecta a todos, en `sr
 - **Qué se conoce en t:** el calendario se conoce para los 7 días y entra como exógena con su valor del día que se predice. Lo demás se conoce como mucho hasta t (los precios, hasta t+1). Como serie de un multivariante entra con sus propios *lags*, sin desplazarla. Como exógena de un recursivo o un directo hay que desplazarla 7 días (`shift(7)`), porque skforecast usa el valor de la exógena del día que se predice.
 - **Variables candidatas para `select_features`:** los retardos de la demanda real, el calendario, `precio_spot` y la generación (el total o las tecnologías, no las dos). La prevista y la programada quedan fuera: tienen correlación 1,00 con la demanda del mismo día, y con cualquier retardo no añaden nada a los de la demanda real. La selección automática decide cuáles se quedan, y la hace cada uno en el notebook de su modelo, con su regresor, porque cada modelo puede aprovechar variables distintas.
 
+## 6. Modelo Ridge (4 de diciembre)
+
+El análisis está en `src/ridge.ipynb`, con el *backtesting* común (52 folds de 7 días sobre 2022). El calendario sale de la función común `series.calendario()`: con `one_hot=True`, el día de la semana y el mes van en columnas 0/1, que es lo que necesita un modelo lineal; con `one_hot=False`, como números, que les basta a los árboles.
+
+- **Modelo elegido:** Ridge recursivo, una semana de retardos (7), calendario completo (día de la semana y mes en *one-hot*, y festivo) y `alpha` = 10, con la serie y las exógenas escaladas dentro del forecaster. En validación da un MAE de 857,5 MW, un MAPE del 3,1 % y un MASE de 0,68: un 36 % menos de error que el naïve estacional (1.334 MW).
+- **Grupos de variables:** solo con retardos, Ridge apenas mejora al naïve estacional. El calendario es lo que marca la diferencia: con él, el modelo gana al naïve estacional de forma consistente (Wilcoxon por folds, p de Holm = 0,0001).
+- **Estrategia:** recursiva. Con calendario, la directa no se distingue (p = 0,32) y son siete modelos en vez de uno.
+- **Multivariante** (`ForecasterDirectMultiVariate` con el precio y la generación total, un retardo cada una): no mejora al directo con calendario (p = 0,22). Con estos datos, las otras series no añaden nada a los retardos y al calendario.
+- **Selección automática** (`select_features` con `RFECV`, sobre 2021): quita 10 de los 12 meses y empeora el *backtesting* (1.002 frente a 857,5 MW). Se usa el calendario completo.
+- **Ajuste:** retardos y `alpha` a la vez, con el mismo *backtesting*. `alpha` apenas influye entre 0,01 y 10, y desde 100 el modelo se queda corto.
+- **Sobreajuste:** no hay. A un día vista, el error de validación es 1,1 veces el de train. El error crece de 511 MW a un día vista a 1.044 MW a siete días.
+- **Sesgo:** con calendario, el modelo predice de más (ME de unos −340 MW). Una explicación posible es que la demanda media bajó de 29.437 MW en 2021 a 28.671 MW en 2022. `differentiation=1` lo quita (ME de −17 MW), pero sube el error a 1.087 MW.
+
 ## Decisiones pendientes
 
 - Confirmar con el EDA que el ciclo estacional es de 7 días (`periodo_estacional` en `constantes.py`, que usan el naïve estacional y el MASE).
@@ -85,3 +98,11 @@ El análisis está en `src/calidad_datos.ipynb`, y lo que afecta a todos, en `sr
 | Prevista y programada como variables | No | No se conocen para todo el horizonte, y con retardo repiten la demanda real | Sección 5 |
 | Predecir durante el día t | No | El día t estaría a medias y habría que partir de t−1, con un día menos de información | Sección 5 |
 | Desplazar 7 días también las series del multivariante | No | Sus *lags* ya solo usan valores hasta t: se perdería la información de los 7 días más recientes | Sección 5 |
+| Ridge solo con retardos | No | Apenas mejora al naïve estacional: el calendario es lo que marca la diferencia | Sección 6 |
+| Ridge directo | No | Con calendario no se distingue del recursivo (p = 0,32) y son siete modelos en vez de uno | Sección 6 |
+| Ridge multivariante con precio y generación | No | No mejora al directo con calendario (p = 0,22) | Sección 6 |
+| Calendario seleccionado con `RFECV` | No | Quita 10 de los 12 meses y empeora el *backtesting* (1.002 frente a 857,5 MW) | Sección 6 |
+| Más retardos (2 semanas o los seleccionados) | No | Empeoran a unos 903 MW, frente a 857,5 MW con una semana | Sección 6 |
+| `alpha` de 100 o más | No | Penaliza tanto que el modelo se queda corto: el error de train y el de validación suben juntos | Sección 6 |
+| Ridge con `differentiation=1` | No | Quita el sesgo, pero el error sube a 1.087 MW, sobre todo a varios días vista (1.354 MW a t+7) | Sección 6 |
+| Ridge con media móvil de 7 días | No | Da lo mismo (858 MW): para un modelo lineal, es una combinación de los 7 retardos que ya tiene | Sección 6 |
