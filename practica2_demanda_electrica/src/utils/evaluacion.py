@@ -222,9 +222,6 @@ def error_train_por_paso(forecaster, datos_train, exog=None):
     if isinstance(f, ForecasterRecursive):
         pasos = {1: (X, y_modelo, f.estimator)}   # un único estimador que predice t+1 con los valores reales anteriores
     else:
-        # pendiente: admitir directos con differentiation, acumulando las diferencias predichas de los pasos anteriores
-        if f.differentiation:
-            raise ValueError("No se calcula el error de train de un modelo directo con differentiation")
         pasos = {}
         for paso, estimador in f.estimators_.items():   # un estimador por paso, cada uno con sus filas
             X_paso, y_paso = f.filter_train_X_y_for_step(paso, X, y_modelo, remove_suffix=True)
@@ -234,6 +231,8 @@ def error_train_por_paso(forecaster, datos_train, exog=None):
     if transformador is not None:
         y_trans = transformador.transform(y_trans)
     y_trans = pd.Series(y_trans.ravel(), index=y.index)
+    if f.differentiation and not isinstance(f, ForecasterRecursive):
+        return _error_train_directo_diferenciado(pasos, y, y_trans, transformador)
     errores = {}
     for paso, (X_paso, y_paso, estimador) in pasos.items():
         pred = estimador.predict(X_paso)
@@ -242,6 +241,23 @@ def error_train_por_paso(forecaster, datos_train, exog=None):
         if transformador is not None:
             pred = transformador.inverse_transform(pred.reshape(-1, 1)).ravel()
         errores[int(paso)] = mean_absolute_error(y.loc[y_paso.index], pred)
+    return pd.Series(errores, name="MAE train").rename_axis("Paso del horizonte")
+
+
+def _error_train_directo_diferenciado(pasos, y, y_trans, transformador):
+    """MAE de train de un directo con differentiation: cada paso predice un cambio y se acumulan, como hace skforecast al predecir."""
+    # una fila por origen (último día conocido) y una columna por paso; el índice de y_paso es la fecha predicha
+    cambios = pd.DataFrame({int(paso): pd.Series(estimador.predict(X_paso), index=y_paso.index - paso * un_dia)
+                            for paso, (X_paso, y_paso, estimador) in pasos.items()})
+    cambios = cambios.dropna()   # solo los orígenes con todos los pasos dentro del train
+    # nivel en t+h = nivel en t + cambio de t+1 + … + cambio de t+h (en la escala transformada)
+    niveles = cambios.cumsum(axis=1).add(y_trans.loc[cambios.index], axis=0)
+    errores = {}
+    for paso in niveles.columns:
+        pred = niveles[paso].to_numpy()
+        if transformador is not None:
+            pred = transformador.inverse_transform(pred.reshape(-1, 1)).ravel()
+        errores[paso] = mean_absolute_error(y.loc[niveles.index + paso * un_dia], pred)
     return pd.Series(errores, name="MAE train").rename_axis("Paso del horizonte")
 
 
