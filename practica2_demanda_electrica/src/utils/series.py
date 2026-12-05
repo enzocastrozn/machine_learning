@@ -2,6 +2,7 @@
 import pandas as pd
 
 from . import constantes as cte
+from . import evaluacion
 
 
 def cargar_horario(ruta=cte.ruta_horario):
@@ -65,6 +66,27 @@ def a_diario(h, agregacion):
 def cargar_diario(ruta=cte.ruta_diario):
     """Lee el CSV de generación diaria con la fecha como índice y frecuencia diaria."""
     return pd.read_csv(ruta, parse_dates=["fecha"], index_col="fecha").asfreq(cte.frecuencia)
+
+
+def calendario(indice, one_hot=True):
+    """Variables de calendario de las fechas de `indice`: se conocen para todo el horizonte, así que van como exógenas.
+
+    one_hot=True (Ridge, SVR): día de la semana (dia_0 … dia_6, 0 = lunes) y mes (mes_1 … mes_12) en columnas 0/1.
+        Un modelo lineal o de distancias trataría un número del 0 al 6 como una cantidad (el domingo, «seis veces» el martes).
+    one_hot=False (LightGBM): dia_semana (0-6) y mes (1-12) como números; a los árboles les basta, porque cortan por umbrales.
+    En los dos casos, festivo (0/1) con los festivos nacionales de evaluacion.festivos(), la lista de la evaluación.
+    """
+    if one_hot:
+        # categorías fijas: los 7 días que se predicen tienen las mismas columnas que el train (si no, skforecast da error)
+        dia = pd.Categorical(indice.dayofweek, categories=range(7))        # 0 = lunes
+        mes = pd.Categorical(indice.month, categories=range(1, 13))
+        cal = pd.concat([pd.get_dummies(dia, prefix="dia", dtype=float),
+                         pd.get_dummies(mes, prefix="mes", dtype=float)], axis=1)
+        cal.index = indice
+    else:
+        cal = pd.DataFrame({"dia_semana": indice.dayofweek, "mes": indice.month}, index=indice, dtype=float)
+    cal["festivo"] = indice.isin(evaluacion.festivos(sorted(set(indice.year)))).astype(float)
+    return cal
 
 
 # ── Tabla diaria común ───────────────────────────────────────────────────────────────────────────
