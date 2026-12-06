@@ -7,3 +7,6 @@
 *.fls
 *.fdb_latexmk
 *.synctex.gz
+
+# Materiales de clase (notebooks y datos del curso): no se suben al repositorio público
+/clases
