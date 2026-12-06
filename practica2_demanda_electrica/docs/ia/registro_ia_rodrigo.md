@@ -144,3 +144,201 @@ Mi recomendación es empezar por el sobreajuste (lo exige el `AGENTS.md`) y por 
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+## 2026-12-04 10:08:47 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+estoy ya con los modelos, llevo hecho todo lo que hay en el archivo, hay algo más que podría hacer?
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+Ya tienes en `evaluacion.py` todo lo de las pistas. Lo que falta está sobre todo en `modelos_rodrigo.ipynb`: varias cosas que acordó el grupo (secciones 4 y 5 de `evolucion_planteamiento.md`) todavía no están, y las funciones que has hecho no se usan en el notebook. Van de más a menos importante.
+
+## 1. Lo que el grupo acordó y aún no está
+
+1. **Grupos de variables.** El notebook solo usa retardos, pero el acuerdo es comparar tres grupos con el modelo por defecto y ajustar solo el mejor:
+   - solo retardos;
+   - retardos y calendario;
+   - retardos y otras series como exógenas, con `shift(7)`.
+
+   Con solo retardos, LightGBM no tiene forma de saber que un día es festivo, y ahí estará buena parte del error.
+   - **Pista:** el calendario de los días que se predicen se conoce de antemano, así que la exógena se construye sobre el índice completo de `datos` y se pasa con `exog=` a `evaluar_validacion`.
+   - **Código común:** falta una función compartida, por ejemplo `exog_calendario(indice)` con día de la semana, mes y `festivo`. Ya tienes `festivos()`, y así los tres usáis el mismo calendario. Habla con Pablo sobre si va en `series.py`.
+   - **Codificación:** el día de la semana entra tal cual en LightGBM, pero Ridge y SVR necesitan one-hot. La función puede devolver los números, y cada uno los codifica a su manera.
+2. **Selección de variables** con `skforecast.feature_selection.select_features` y tu LightGBM.
+   - **Trampa:** si usas `RFECV`, pásale `cv=TimeSeriesSplit(...)`. El `KFold` por defecto no baraja, pero valida con filas posteriores a las de entrenamiento, y eso no es lo que queremos.
+   - Para el multivariante, usa `select_features_multiseries`.
+3. **Sobreajuste.** No está en el notebook, y además no funcionaría con tus modelos: `error_train_por_paso` lanza un error con los directos que tienen `differentiation`, y tu directo y tu multivariante usan `differentiation=1`. Tienes dos salidas: completar ese caso o comparar sin diferenciar.
+   - **Pista para completarlo:** el estimador del paso h predice `y[t+h] − y[t+h−1]`. Para cada origen t, la predicción en el nivel original es `y[t] + Σ_{k=1..h} pred_k`. Las filas de `filter_train_X_y_for_step(h)` están indexadas por la fecha objetivo, así que resta h días para alinear por origen, haz el `cumsum` a lo largo de los pasos y suma `y[t]` en la escala transformada. Después aplica `inverse_transform`.
+   - **Curva de validación:** añade una con `curva_validacion` sobre `max_depth`, `min_child_samples` o `n_estimators` del recursivo. Es lo que mejor muestra el sobreajuste.
+
+## 2. Mejoras propias de LightGBM
+
+- **Justificar la rejilla con los resultados.** Las búsquedas ya devuelven el MAE de cada combinación. Un gráfico del MAE frente a cada hiperparámetro sale gratis. Si el mejor valor queda en el borde de la rejilla (por ejemplo `n_estimators=300` o `lags=28`), hay que ampliarla, y esa es la justificación que pide el enunciado.
+- **`num_leaves`.** LightGBM hace crecer los árboles hoja a hoja, así que la complejidad la controla `num_leaves` (31 por defecto) más que `max_depth`. Con `max_depth=3` hay como mucho 8 hojas, así que `num_leaves` no cambia nada. Explícalo, o ajusta `num_leaves` en lugar de `max_depth`.
+- **Coste.** Con 3 × 24 combinaciones y 52 reentrenamientos por combinación, el directo y el multivariante entrenan 7 estimadores en cada uno. `optuna` ya está en el entorno, así que `bayesian_search_forecaster` puede explorar más con menos pruebas. Si lo usas, justifica el número de pruebas.
+- **`window_features`.** `RollingFeatures(stats=["mean"], window_sizes=[7, 28])`: un árbol no puede calcular una media a partir de los retardos, y la media de la última semana o del último mes le da el nivel de la serie. Ten en cuenta que aumenta el `window_size` y se pierden filas del primer entrenamiento.
+- **Importancia.** `forecaster.get_feature_importances()` también sirve para el directo (`step=h`) y el multivariante. Con `importance_type="gain"` mides cuánto reduce el error cada variable, no cuántas veces se usa.
+
+## 3. Usar en tu notebook lo que ya tienes en el módulo
+
+- `wilcoxon_pares(por_fold)` entre tus tres modelos y el naïve estacional.
+- `diebold_mariano_por_paso(pred_horizonte["LightGBM recursivo"], pred_horizonte["LightGBM directo"])`. Convierte en un test la pregunta de la sección 6 del notebook: si el recursivo acumula más error.
+- `error_por_grupo(pred, "festivo")` y `"dia_semana"`. Si los festivos destacan, es el argumento para el grupo de calendario del punto 1.
+- **Sesgo en el tiempo.** Mira el ME por mes de 2022. Si es sistemáticamente positivo o negativo, la serie ha cambiado de nivel respecto a 2021, y eso hay que comprobarlo con los datos. Es material para la Discusión.
+- `intervalos_calibrados` solo si sobra tiempo, que es lo que se acordó.
+
+## 4. Para el grupo (y te toca por ser el de la evaluación)
+
+- **Notebook de comparación final:** `cargar_resultados()`, `cargar_pasos()`, Wilcoxon entre los mejores modelos de cada uno y, una sola vez, `evaluar_test` con los finalistas y los baselines.
+- **Antes de eso, acordad cómo se recrea el modelo final de cada uno.** Ahora `resultados/` solo guarda métricas, y `evaluar_test` necesita los forecasters. Por ejemplo, una función `crear_modelo()` por persona en `src/utils/` o un JSON con los lags y los hiperparámetros elegidos.
+- **Figuras de la memoria:** guárdalas en `docs/figuras/` con un estilo común.
+
+## 5. Antes de hacer commit
+
+- **Ejecuta el notebook entero y súbelo con las salidas.** Ahora no tiene ninguna.
+- **Revisa los textos escritos antes de tener resultados,** como «`differentiation=1`, que es la que obtiene menor MAE por defecto».
+- **Haz varios commits por secciones** (por defecto, ajuste, multivariante, comparación) en lugar de uno solo.
+
+Si tuviera que elegir, empezaría por el punto 1: los grupos de variables con el calendario (es lo que más puede bajar el error y lo exige el acuerdo) y el sobreajuste de los directos diferenciados.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-04 10:11:05 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+puedes darrme pasos o pistas como la otra vez de como implementar eso?
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+Van en el orden en que te recomiendo hacerlas. He comprobado las firmas en tu entorno (skforecast 0.27) y he probado con datos sintéticos los fragmentos de las pistas 1, 2, 4 y 7. Los fragmentos son esqueletos: los nombres de tus variables y la justificación los pones tú.
+
+## 1. Calendario y festivos (grupos de variables)
+
+**Descubrimiento útil:** en 0.27, `ForecasterRecursive` y `ForecasterDirect` tienen el parámetro `calendar_features`. Así el día de la semana y el mes salen del índice, sin construir ninguna exógena. Lo he probado con `evaluar_validacion` y funciona. El festivo no lo calcula, así que va como exógena.
+
+Pasos:
+
+1. **Exógena de festivos** sobre el índice completo, no solo el train. Se conoce de antemano, así que no hay fuga:
+   ```python
+   exog = pd.DataFrame({"festivo": datos.index.isin(ev.festivos(sorted(set(datos.index.year)))).astype(int)},
+                       index=datos.index)
+   exog_train = exog.loc[train.index]
+   ```
+   Si el grupo acepta una función común (`exog_calendario(indice)`), pon esto ahí.
+2. **Calendario dentro del forecaster:**
+   ```python
+   from skforecast.preprocessing import CalendarFeatures
+   calendario = CalendarFeatures(features=["day_of_week", "month"], encoding=None)   # LightGBM: números tal cual
+   ForecasterRecursive(estimator=crear_lgbm(), lags=7, calendar_features=calendario)
+   ```
+   Para Ridge y SVR, el mismo objeto con `encoding="onehot"` o `"cyclical"`. Díselo a Pablo y a Enzo.
+3. **Grupo «otras series» como exógenas:** `train[["precio_spot", "gen_generación_total"]].shift(7)`, junto al festivo. El `shift(7)` hace que el día t+7 vea el valor de t, el último conocido. Pierdes los 7 primeros días por los NaN, así que recorta `train` y la exógena al mismo índice.
+4. **Una sola tabla** con el modelo por defecto (recursivo y directo) para los tres grupos: `evaluar_validacion(candidatos, train, exog=...)`. Como `exog` va para todos los candidatos, haz una llamada por grupo y junta las tablas con `pd.concat`. Ajusta solo con el grupo ganador.
+5. **Para justificarlo:** `error_por_grupo(pred, "festivo")` con y sin calendario. Si el MAE de los festivos baja mucho, ese es el argumento.
+
+## 2. Sobreajuste de los directos diferenciados (completar `error_train_por_paso`)
+
+He visto en el código de skforecast que el directo deshace la diferenciación con `inverse_transform_next_window`, que es un `cumsum` de las diferencias predichas sumado al último valor. Tienes que hacer lo mismo en el train:
+
+1. Para cada paso h, `X_h, y_h = f.filter_train_X_y_for_step(h, X, y_modelo, remove_suffix=True)`. El índice de `y_h` es la **fecha objetivo**: lo he comprobado.
+2. Predice con `f.estimators_[h].predict(X_h)` y pon como índice el **origen**: `y_h.index - pd.Timedelta(days=h)`.
+3. Junta los 7 pasos en un DataFrame (filas = origen, columnas = paso), quédate con los orígenes que tienen los 7 pasos (`dropna()`) y haz `cumsum(axis=1)`.
+4. Suma a cada fila `y_trans` del origen (`y_trans.loc[origenes]`, con `add(..., axis=0)`). Hazlo en la escala transformada, antes de `inverse_transform`.
+5. Deshaz el transformador y compara cada columna h con `y` real en `origen + h` días.
+6. **Para validarlo:** con un modelo sin diferenciar, tu código nuevo y el antiguo deben dar lo mismo. Con uno diferenciado, el paso 1 debe coincidir con lo que da el recursivo, porque es la misma cuenta.
+
+Después, en el notebook: `ev.sobreajuste(directo, train, pred_horizonte["LightGBM directo"])` para los tres modelos, y `curva_validacion(recursivo, train, "max_depth", [2, 3, 5, 8, -1])`. Si la curva de train baja y la de validación sube, eso es sobreajuste.
+
+## 3. Justificar la rejilla con los resultados de la búsqueda
+
+1. `busqueda_recursivo` tiene una columna por hiperparámetro y `mean_absolute_error`. Para cada hiperparámetro, haz `groupby(parametro)["mean_absolute_error"].min()` y dibújalo, una figura por hiperparámetro. Usa el mínimo y no la media, para ver lo mejor que se consigue con cada valor.
+2. La columna `lags` viene como array: conviértela con `.apply(len)` o `.astype(str)` antes de agrupar.
+3. **Regla para la memoria:** si el mejor valor está en un borde de la rejilla, amplíala en esa dirección y repite. Si no, la rejilla cubría el óptimo.
+4. **`num_leaves`:** cambia `max_depth: [3, 5, -1]` por `num_leaves: [7, 15, 31]` con `max_depth=-1`, o déjalo y explica que con `max_depth=3` el límite real son 8 hojas.
+
+## 4. Medias móviles (`window_features`)
+
+```python
+from skforecast.preprocessing import RollingFeatures
+medias = RollingFeatures(stats=["mean", "mean"], window_sizes=[7, 28])   # una estadística por ventana: si no, da error
+```
+
+- **Trampa 1 (compruébala):** con `differentiation=1`, las medias se calculan sobre la serie diferenciada, así que son la media de los cambios (la tendencia) y no el nivel. Compara con y sin diferenciar antes de concluir.
+- **Trampa 2:** el `window_size` pasa a 28 (29 con la diferenciación), así que el primer fold entrena con menos filas.
+
+## 5. Selección de variables
+
+```python
+from sklearn.feature_selection import RFECV
+from sklearn.model_selection import TimeSeriesSplit
+selector = RFECV(estimator=crear_lgbm(), step=1, cv=TimeSeriesSplit(n_splits=3), scoring="neg_mean_absolute_error")
+lags_sel, ventanas_sel, exog_sel, calendario_sel = select_features(
+    forecaster=forecaster_con_todo, selector=selector, y=y, exog=exog_train, subsample=0.5, random_state=cte.semilla)
+```
+
+- **Qué devuelve:** cuatro listas (lags, medias móviles, exógenas y calendario). Reconstruye el forecaster solo con lo seleccionado y evalúalo con `evaluar_validacion` frente al que tiene todo. La selección se acepta solo si no empeora el MAE.
+- **Directo:** `select_features` solo mira el paso 1. Indícalo como limitación.
+- **Multivariante:** `select_features_multiseries`, con la misma idea.
+- **Momento:** hazla sobre el train, antes del ajuste de hiperparámetros, y anota en el notebook qué variables quedan fuera.
+
+## 6. Búsqueda bayesiana (opcional, si la rejilla tarda mucho)
+
+```python
+def espacio(trial):
+    return {"n_estimators": trial.suggest_int("n_estimators", 100, 600, step=100),
+            "learning_rate": trial.suggest_float("learning_rate", 0.01, 0.2, log=True),
+            "num_leaves": trial.suggest_int("num_leaves", 4, 31),
+            "min_child_samples": trial.suggest_int("min_child_samples", 5, 40),
+            "lags": trial.suggest_categorical("lags", [7, 14, 28])}
+resultados, mejor = bayesian_search_forecaster(forecaster, y=y, cv=ev.crear_cv(), search_space=espacio,
+                                               metric="mean_absolute_error", n_trials=40, random_state=cte.semilla)
+```
+
+- **Ojo:** a diferencia de `grid_search_forecaster`, devuelve una tupla.
+- **Justificación de los rangos:** escala logarítmica en `learning_rate` porque importa el orden de magnitud, y `n_trials` según el tiempo disponible.
+- **Para la memoria:** compara su mejor MAE con el de la rejilla.
+
+## 7. Importancia por ganancia
+
+Crea el estimador con `LGBMRegressor(..., importance_type="gain")` y usa `forecaster.get_feature_importances()`, o `get_feature_importances(step=h)` en el directo. `get_feature_importances()` no tiene parámetro de tipo, así que el tipo se elige en el estimador. Así puedes comparar qué variables pesan en t+1 y en t+7.
+
+## 8. Tests y error por tipo de día en tu notebook
+
+Sin pasos nuevos: ya tienes las funciones.
+- `ev.wilcoxon_pares(por_fold)`.
+- `ev.diebold_mariano_por_paso(pred_horizonte["LightGBM recursivo"], pred_horizonte["LightGBM directo"])`.
+- `ev.error_por_grupo(predicciones[nombre], "dia_semana")`.
+- Para el sesgo por mes: `predicciones[nombre].assign(e=lambda p: p.y_true - p.pred).groupby(lambda d: d.month)["e"].mean()`.
+
+Comenta los resultados en el notebook, no solo las tablas.
+
+## 9. Lo del grupo
+
+- **Recrear el modelo final:** lo más sencillo es un `src/utils/modelos.py` con una función por persona, por ejemplo `crear_lightgbm()`, que devuelva el forecaster final ya configurado, y que el notebook de comparación la importe. Acordadlo antes de que cada uno termine.
+
+Si te atascas en la pista 2 (la más delicada), enséñame tu versión y la reviso.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
