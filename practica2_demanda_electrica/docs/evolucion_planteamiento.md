@@ -65,6 +65,24 @@ El análisis está en `src/ridge.ipynb`, con el *backtesting* común (52 folds d
 - **Sobreajuste:** no hay. A un día vista, el error de validación es 1,1 veces el de train. El error crece de 511 MW a un día vista a 1.044 MW a siete días.
 - **Sesgo:** con calendario, el modelo predice de más (ME de unos −340 MW). Una explicación posible es que la demanda media bajó de 29.437 MW en 2021 a 28.671 MW en 2022. `differentiation=1` lo quita (ME de −17 MW), pero sube el error a 1.087 MW.
 
+## 7. Modelo LightGBM (5 de diciembre)
+
+El análisis está en `src/modelos_rodrigo.ipynb`, con el *backtesting* común (52 folds de 7 días sobre 2022). El día de la semana y el mes los calcula skforecast a partir del índice (`CalendarFeatures`, como números, que les bastan a los árboles), y el festivo entra como exógena con la lista común (`evaluacion.festivos()`).
+
+- **Modelo elegido:** LightGBM recursivo con `differentiation=1`, 14 retardos, calendario y festivo, 600 árboles, 5 hojas, tasa de aprendizaje 0,1 y 2 días por hoja como mínimo. En validación da un MAE de 860,1 MW, un MAPE del 3,0 % y un MASE de 0,68: un 36 % menos de error que el naïve estacional (1.334 MW). El directo ajustado se queda en 919 MW y el multivariante en 976 MW. Los tres mejoran al naïve estacional de forma significativa (p de Holm < 0,01), pero entre ellos no hay diferencias significativas (p de Holm entre 0,32 y 0,66).
+- **Diferenciación:** es lo que más mejora. Un árbol no puede predecir valores fuera del rango que vio al entrenar. Sin diferenciar, el recursivo por defecto (1.402 MW) no llega al naïve estacional, y con `differentiation=1`, que modela el cambio respecto al día anterior, baja a 1.144 MW (el directo, a 1.103 MW).
+- **Grupos de variables:** el calendario es el que más aporta (el directo baja de 1.126 a 1.032 MW y el recursivo de 1.178 a 1.037 MW). El precio y la generación total desplazados 7 días (`shift(7)`) empeoran los dos: con una semana de retraso dicen poco del día que se predice.
+- **Festivo y `min_child_samples`:** con 20 días por hoja (el valor por defecto), el festivo no cambia nada, porque en el train solo hay 17 festivos y ninguna hoja puede aislarlos. Con 5 días por hoja, el MAE del directo baja de 990 a 930 MW y el error en los festivos, de 3.265 a 1.910 MW. Por eso la rejilla prueba valores pequeños.
+- **Medias móviles:** con la serie diferenciada, la media de 7 días es la de los cambios, es decir, la suma de los 7 retardos entre 7, y no aporta nada nuevo. Empeoran los dos modelos (el recursivo de 979 a 1.000 MW y el directo de 930 a 944 MW).
+- **Selección automática** (`select_features` con `RFECV`): en el recursivo no elimina ninguna variable. En el directo solo quita el festivo, porque solo mira el paso 1, y el MAE empeora de 997 a 1.060 MW. Se rechaza.
+- **Ajuste:** retardos (7, 14 y 28) e hiperparámetros a la vez, con el mismo *backtesting*. La complejidad se controla con `num_leaves` y no con `max_depth`, porque LightGBM hace crecer el árbol por la hoja que más reduce el error. `min_child_samples` es el que más influye. Casi todos los mejores valores quedaban en un borde de la rejilla, así que se amplió en esa dirección: el recursivo bajó de 896 a 860 MW y el directo no mejoró.
+- **Búsqueda bayesiana** (40 combinaciones con optuna, en el directo): no mejora la rejilla (925 frente a 919 MW) y llega a una combinación muy distinta con casi el mismo error. Afinar más los hiperparámetros no es lo que va a bajar el error.
+- **Multivariante** (`ForecasterDirectMultiVariate` con el precio y la generación total, 2 retardos de cada una): no mejora al directo univariante (976 frente a 919 MW). Elige 20 días por hoja, así que no puede usar el festivo, y en los festivos se equivoca casi como el naïve estacional.
+- **Error por paso:** en el recursivo, el MASE crece de 0,40 a t+1 a 0,92 a t+7. La estrategia recursiva no acumula más error que la directa: a partir de t+3 se equivoca menos, y la diferencia es significativa a t+6 y t+7 (Diebold-Mariano, p = 0,01, sin corregir por las 7 comparaciones).
+- **Sobreajuste:** el error de train es mucho menor que el de validación (en el recursivo, 121 frente a 508 MW a un día vista), pero en la curva de validación el error de validación cambia poco (508–542 MW), así que el sobreajuste apenas lo perjudica.
+- **Importancia de las variables** (por ganancia): el día de la semana es el 77–86 % de la ganancia de cada modelo. Después vienen los retardos más recientes y el festivo.
+- **Tipo de día:** los festivos siguen siendo los días peor predichos (1.605 MW en el recursivo, frente a 843 MW del resto). El error por día de la semana se mide con un origen por día, porque los folds semanales empiezan en sábado y cada día caería siempre en el mismo paso: con ellos parecía que el viernes era el peor día y que el fin de semana tenía la mitad de error, pero era porque el sábado siempre era t+1 y el viernes t+7. Con un origen por día, el lunes es el peor en los tres modelos (1.035–1.230 MW), y entre los demás días hay menos diferencia.
+
 ## Decisiones pendientes
 
 - Confirmar con el EDA que el ciclo estacional es de 7 días (`periodo_estacional` en `constantes.py`, que usan el naïve estacional y el MASE).
@@ -106,3 +124,12 @@ El análisis está en `src/ridge.ipynb`, con el *backtesting* común (52 folds d
 | `alpha` de 100 o más | No | Penaliza tanto que el modelo se queda corto: el error de train y el de validación suben juntos | Sección 6 |
 | Ridge con `differentiation=1` | No | Quita el sesgo, pero el error sube a 1.087 MW, sobre todo a varios días vista (1.354 MW a t+7) | Sección 6 |
 | Ridge con media móvil de 7 días | No | Da lo mismo (858 MW): para un modelo lineal, es una combinación de los 7 retardos que ya tiene | Sección 6 |
+| LightGBM sin diferenciar | No | Un árbol no extrapola: el recursivo por defecto (1.402 MW) no llega al naïve estacional | Sección 7 |
+| Precio y generación desplazados 7 días en los univariantes de LightGBM | No | Empeoran el recursivo y el directo: con una semana de retraso dicen poco del día que se predice | Sección 7 |
+| `min_child_samples` = 20 (por defecto) en LightGBM | No | Con 17 festivos en el train, ninguna hoja puede aislarlos y el festivo no aporta nada | Sección 7 |
+| LightGBM con medias móviles de 7 y 28 días | No | Con la serie diferenciada repiten la información de los retardos y empeoran los dos modelos | Sección 7 |
+| Variables seleccionadas con `RFECV` en LightGBM | No | En el directo y el multivariante quitan el festivo y empeoran el *backtesting*; en el recursivo no quitan nada | Sección 7 |
+| `max_depth` para controlar la complejidad de LightGBM | No | LightGBM crece por hojas, así que `num_leaves` controla mejor el tamaño del árbol | Sección 7 |
+| Combinación de la búsqueda bayesiana | No | No mejora la rejilla (925 frente a 919 MW en el directo) | Sección 7 |
+| LightGBM multivariante con precio y generación | No | No mejora al directo univariante (976 frente a 919 MW) y no puede usar el festivo | Sección 7 |
+| LightGBM directo | No | No se distingue del recursivo (p de Holm = 0,32), tiene más error y son siete modelos en vez de uno | Sección 7 |

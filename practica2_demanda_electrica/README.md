@@ -39,6 +39,7 @@ practica2_demanda_electrica/
 │   └── registrar_prompt_ia.py           # Guarda los prompts en el registro de IA
 ├── src/
 │   ├── evaluacion.ipynb                 # Presenta y prueba la evaluación común con los modelos de referencia
+│   ├── modelos_rodrigo.ipynb            # LightGBM: variables, selección, ajuste, multivariante, sobreajuste y resultados
 │   └── utils/
 │       ├── constantes.py                # Semilla, horizonte, zona horaria, cortes, esquema de evaluación y rutas
 │       ├── evaluacion.py                # Evaluación común: backtesting, métricas, baselines, sobreajuste, tests e intervalos
