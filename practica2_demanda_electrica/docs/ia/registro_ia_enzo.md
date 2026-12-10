@@ -5735,3 +5735,98 @@ Ya estás en la rama `p2/enzo/svr`.
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+## 2026-12-10 18:06:47 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 36935407
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file /home/enzoc/projects/machine_learning/practica2_demanda_electrica/docs/ia/registro_ia_enzo.md in the IDE. This may or may not be related to the current task.</ide_opened_file>
+quiero solo exportar los multivariantes que ya hay, no como rodrigo, sino como estan evaluados hasta el momento en svr y en ridge
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.340)
+
+**Respuesta final**
+
+````markdown
+El Ridge multivariante ya está guardado: 952,5 MW, el mismo valor que en la sección 4, con sus 52 folds. El SVR sigue ejecutándose en segundo plano y te aviso cuando termine.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-10 18:11:43 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 36935407
+
+**Prompt literal**
+
+````text
+<task-notification>
+<task-id>b36oeth8j</task-id>
+<tool-use-id>toolu_015JUojrozi7c1v4mznFPzBU</tool-use-id>
+<output-file>/tmp/claude-1000/-home-enzoc-projects-machine-learning/36935407-1b61-4880-ad50-b35ede5016d5/tasks/b36oeth8j.output</output-file>
+<status>completed</status>
+<summary>Background command "Execute SVR notebook in place (background)" completed (exit code 0)</summary>
+</task-notification>
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.340)
+
+**Respuesta final**
+
+````markdown
+He guardado los dos multivariantes tal como estaban evaluados en la sección 4, con los valores por defecto. No he ajustado nada ni he añadido secciones. Los dos notebooks se han ejecutado enteros sin errores.
+
+**El único cambio en los notebooks** está en la sección 8 (Guardar resultados) de [ridge.ipynb](src/ridge.ipynb) y [svr.ipynb](src/svr.ipynb):
+- En la celda de código he añadido tres líneas. Toman la fila del multivariante de `tabla_mv` y sus errores por fold de `folds`, los dos ya calculados en la sección 4, y los guardan sin volver a evaluarlo.
+- En el texto de la sección he añadido una frase que lo explica.
+
+**Ficheros nuevos en `resultados/`:**
+
+| Modelo | MAE | MASE | Ficheros |
+|---|---|---|---|
+| Ridge multivariante | 952,5 MW | 0,76 | `ridge_multivariante.csv` y `_folds.csv` |
+| SVR multivariante | 1.022,2 MW | 0,81 | `svr_multivariante.csv` y `_folds.csv` |
+
+Los valores coinciden con los de la sección 4 de cada notebook.
+
+**Qué tienes que saber:**
+- **No hay `_pasos.csv`.** En la sección 4 no se calculó el error por paso, así que la comparación final no tendrá la curva por paso de estos dos modelos. Si la quieres, se calcula con `evaluar_horizonte` y son unas pocas líneas más.
+- **He cambiado el nombre del modelo** de "… multivariante + calendario" a "Ridge multivariante" y "SVR multivariante", para que coincida con "LightGBM multivariante" en la tabla común.
+- **Los CSV de los univariantes no cambian.** Al reejecutar solo variaba el tiempo de ejecución, así que los he dejado como estaban.
+- **No he hecho commit.** Los cambios son los dos notebooks y los cuatro CSV nuevos.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-10 18:12:16 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 36935407
+
+**Prompt literal**
+
+````text
+calcula los pasos tambien
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.340)
+
+**Respuesta final**
+
+````markdown
+Ridge ya tiene `ridge_multivariante_pasos.csv`: 506 MW a un día vista y 1.240 MW a siete días. El SVR se está ejecutando en segundo plano y te aviso cuando termine.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
