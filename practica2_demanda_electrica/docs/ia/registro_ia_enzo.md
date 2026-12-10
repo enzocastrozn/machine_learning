@@ -5341,3 +5341,397 @@ Antes del commit, haz **Restart**, **Run All** y guarda, para confirmar que el n
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+## 2026-12-09 21:01:55 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+como hago para traerme los cambios ultimos a mi local
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+Ya he consultado el remoto con `git fetch`. Esto es lo que hay:
+
+- Tu rama `p2/enzo/eda` está al día con `origin/p2/enzo/eda`. Ahí no tienes nada que traerte.
+- Los cambios nuevos están en `main`, que va 5 commits por delante. Entre ellos están el merge de tu PR #24, el PR #23 de Rodrigo con LightGBM y el commit `cd23fbe`, que mide el error por día de la semana.
+- Tienes un cambio sin commitear en `docs/ia/registro_ia_enzo.md`. Es la entrada de este prompt, que añadió el hook.
+
+Tu rama ya está mergeada en `main`, así que lo normal es pasarte a `main` y actualizarla:
+
+```bash
+git switch main
+git pull
+```
+
+`git switch` se lleva el cambio del registro a `main` sin problema, salvo que `main` haya tocado ese mismo archivo. En ese caso Git no te deja cambiar de rama. Guarda antes el cambio con `git stash`, y cuando termines del todo recupéralo con `git stash pop`.
+
+Para seguir trabajando después, crea una rama nueva desde el `main` actualizado:
+
+```bash
+git switch -c p2/enzo/<tema>
+```
+
+Si en cambio quieres seguir en `p2/enzo/eda` con lo último de `main` incorporado:
+
+```bash
+git merge origin/main
+```
+
+Si quieres, lo hago yo.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-09 21:11:43 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+<pasted_content id="6d1e">
+git switch main
+git pull
+error: Your local changes to the following files would be overwritten by checkout:
+        practica2_demanda_electrica/docs/ia/registro_ia_enzo.md
+Please commit your changes or stash them before you switch branches.
+Aborting
+Already up to date.
+(practica2-demanda-electrica) enzoc@enzo:~/projects/machine_learning$
+</pasted_content id="6d1e">
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+Ya tienes los últimos cambios en local. Estás en `main`, al día con `origin/main` (último commit `cd23fbe`).
+
+Tu `main` local iba 15 commits por detrás, así que se han bajado bastantes cosas. Entre ellas están el EDA, los notebooks de Ridge y LightGBM, los CSV de `resultados/` y las figuras.
+
+El cambio de tu registro de IA sigue sin commitear. Lo guardé aparte con stash antes de cambiar de rama y lo recuperé sin conflictos. Contiene las entradas de estos prompts, que el hook añade solo.
+
+Para seguir trabajando, crea una rama nueva desde aquí y el registro se viene con ella:
+
+```bash
+git switch -c p2/enzo/<tema>
+```
+
+La rama `p2/enzo/eda` ya está mergeada en `main`. Puedes borrarla en local con `git branch -d p2/enzo/eda` cuando quieras.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-09 21:13:01 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+que cosas se bajaron?
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+Se han bajado 12 commits de los tres. Algunos ya los tenías en tu rama `p2/enzo/eda`, pero no en tu `main` local.
+
+**Pablo: modelo Ridge (PR #22)**
+- `src/ridge.ipynb`: el notebook de Ridge, con grupos de variables, selección, ajuste, variantes y sobreajuste.
+- `src/utils/series.py`: una función común para el calendario (día de la semana, mes y festivos), en one-hot o como números.
+- `resultados/ridge*.csv`: los resultados de validación en el formato común.
+- Ha actualizado las conclusiones y `docs/evolucion_planteamiento.md` con las decisiones de Ridge.
+
+**Rodrigo: LightGBM (PR #23 y un commit posterior)**
+- `src/modelos_rodrigo.ipynb`: LightGBM en versión directa, recursiva y multivariante, y la medición del sobreajuste en los modelos directos con diferenciación.
+- `resultados/lightgbm_*.csv`, `naive*.csv`: sus resultados y los de las líneas base, cada uno con el detalle por fold y por paso.
+- `src/utils/evaluacion.py` y `src/evaluacion.ipynb`: ahora el error se mide por día de la semana, con un origen de predicción por día.
+- Ha añadido LightGBM a la evolución del planteamiento.
+
+**Tú: EDA (PR #24, ya lo tenías en tu rama)**
+- `src/eda.ipynb` y las figuras `docs/figuras/eda_*.png`.
+- `data/ree_horario_preprocesado.csv` y `data/ree_generacion_diaria_preprocesado.csv`.
+- Ignorar la carpeta `clases/`, que tiene los materiales del curso.
+
+También se han actualizado los registros de IA tuyo y de Rodrigo.
+
+Para ver el detalle de un commit concreto, usa `git show --stat <hash>`. Por ejemplo, `git show --stat cd23fbe`.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-09 21:14:52 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file /home/enzoc/projects/machine_learning/practica2_demanda_electrica/src/svr.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+vale, entonces nada se perdio?
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+No, no se ha perdido nada. Lo he comprobado:
+
+- **Tu trabajo del EDA**: todos los commits de `p2/enzo/eda` están en `main`. No queda ninguno solo en tu rama.
+- **El registro de IA**: el cambio sin commitear sigue en tu copia local (`M registro_ia_enzo.md`).
+- **El stash**: no queda ninguno pendiente, porque `git stash pop` lo aplicó y después lo borró.
+- **`src/svr.ipynb`**, el que tienes abierto: es un archivo nuevo que Git aún no sigue (untracked), modificado a las 21:14. No está en ningún commit de nadie, así que es tuyo y solo existe en tu máquina. `git switch` y `git pull` no tocan los archivos sin seguimiento, así que está intacto. Cuando quieras subirlo, haz commit en una rama nueva (`p2/enzo/svr`, por ejemplo) para que no se pierda.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-09 21:25:33 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file /home/enzoc/projects/machine_learning/practica2_demanda_electrica/src/svr.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+explicame ahora que datos deberia tomar para hacer mi svr, los de series y evaluacion y constantes?
+me faltaría aplicar el preprocesamiento hecho en el eda para compelemtnar? que cosas estan hechas en series, evaluacion y constantes que no esten hechas en eda y que cosas en eda que no este en el resto?
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+Ya he leído `series.py`, `evaluacion.py`, `constantes.py`, el EDA y tu `svr.ipynb`. Esto es lo que hay.
+
+## Qué datos usar para el SVR
+
+**No tienes que aplicar el preprocesamiento del EDA.** Para el SVR basta con lo común de `utils`, que es lo mismo que usan Pablo en `ridge.ipynb` y Rodrigo en `modelos_rodrigo.ipynb`:
+
+```python
+diario = ser.tabla_diaria()                          # datos ya limpios y diarios
+train, test = evaluacion.particion(diario)           # 2021-2022 / 2023
+cal_train = ser.calendario(train.index, one_hot=True)  # one-hot, igual que Ridge
+```
+
+Los CSV `*_preprocesado.csv` del EDA no los lee ningún notebook. No los uses: tienen diferencias con `tabla_diaria()`, que explico más abajo. Que todo el grupo parta de la misma tabla es lo que permite comparar los modelos entre sí.
+
+## Qué hace cada archivo
+
+| Archivo | Qué contiene |
+|---|---|
+| `constantes.py` | Las decisiones fijas del grupo: horizonte 7, semilla 42, test en 2023, validación desde 2022, `periodo_estacional = 7`, ventana expansiva con reentrenamiento y las rutas. |
+| `series.py` | El preprocesamiento. `tabla_diaria()` lee el horario con zona horaria y rellena `demanda_real`: primero con la prevista y luego con la "semana anterior ajustada", el método que ganó en tu EDA. Después pasa a medias diarias, anula los días incompletos, une la generación y quita `gen_fuel_gas`. `calendario()` añade el día de la semana, el mes y los festivos. |
+| `evaluacion.py` | Todo lo de evaluar: partición, CV (`crear_cv`, `crear_cv_horizonte`), baselines, métricas (MAE, RMSE, MAPE, MASE…), `sobreajuste`, `curva_validacion`, los tests de Wilcoxon y Diebold-Mariano, el error por tipo de día y `guardar_resultados`. |
+
+## Qué está en utils y no en el EDA
+
+- **Rellenar todos los años igual.** Tu EDA rellena la prevista solo con `horario_train`, y en 2023 quedan 34 horas sin dato. `rellenar_demanda_real` lo aplica a toda la serie, y eso es válido porque no aprende nada de los datos.
+- **Anular los días incompletos.** El `resample("D").mean()` del EDA no anula un día al que le faltan horas, así que la media sale sesgada. `a_diario` sí lo anula.
+- **Índice diario de la generación.** El EDA la lee con `utc=True`, y el índice queda como `2021-01-01 00:00:00+00:00`, que no cuadra con las fechas sin zona de la demanda. `cargar_diario` la deja como fecha simple.
+- **Calendario y festivos** como variables exógenas, y **toda la evaluación**.
+
+## Qué está en el EDA y no en utils
+
+El EDA no aporta transformaciones que te falten. Aporta **las justificaciones** que tendrás que citar en el SVR:
+
+- **Comparación de métodos de imputación**, con el MAE ocultando sábados. Justifica el relleno que usa `series.py`.
+- **Comprobación del cambio de hora**: los días de 23 y 25 horas.
+- **Estacionalidad semanal fuerte** (F_S = 0,869) y ACF con picos cada 7 días. Justifica `lags = 7` y `periodo_estacional = 7`. Fíjate en que `constantes.py` dice "a confirmar con el EDA": tu EDA es el que lo confirma.
+- **ADF estacionaria, sin tendencia marcada.** Por eso no diferencias.
+- **Box-Cox, log y raíz cuadrada sin efecto significativo.** Por eso no transformas la `y`.
+- **Días atípicos**: de 18, 14 son festivos nacionales. Esto justifica la columna `festivo`. Hay además una limitación que conviene mencionar: Nochebuena, Jueves Santo y el 26/12 no salen como festivos, porque `calendario()` solo tiene los nacionales.
+
+## Lo específico del SVR
+
+- **El escalado es obligatorio.** El SVR trabaja con distancias, así que usa `transformer_y=StandardScaler()` y `transformer_exog=StandardScaler()`, como hace Ridge. Escalar dentro del forecaster cumple la regla de estimarlo solo con el train.
+- El calendario va en **one-hot**: el docstring de `calendario()` ya nombra el SVR.
+- Ahora mismo `svr.ipynb` es una copia del de Ridge: el título dice "Modelo Ridge" e importa `Ridge`. La estructura te sirve tal cual (defecto → grupos de variables → ajuste → sobreajuste → guardar). Tendrías que cambiar el estimador por `SVR()` y ajustar `C`, `epsilon` y `gamma` en vez de `alpha`.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+
+---
+
+## 2026-12-09 23:59:29 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 02229aa5
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file /home/enzoc/projects/machine_learning/practica2_demanda_electrica/clases/2_Predicci_nSeriesTemporales_I.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+
+
+<pasted_content id="6d1e">
+forecaster_baseline = ForecasterEquivalentDate(offset=12, n_offsets=1)
+forecaster_baseline.fit(y=gift_train)
+predicciones_baseline = forecaster_baseline.predict(steps=steps)
+#steps = horizontes
+predicciones_baseline
+</pasted_content id="6d1e">
+
+como funciona?
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+`ForecasterEquivalentDate` es un **modelo de referencia (baseline)**. No aprende nada: predice cada fecha copiando el valor de una **fecha equivalente del pasado**.
+
+## Línea a línea
+
+```python
+forecaster_baseline = ForecasterEquivalentDate(offset=12, n_offsets=1)
+```
+- **`offset=12`**: cuántos periodos hacia atrás está la "fecha equivalente". La serie `gift` es **mensual**, así que 12 significa "el mismo mes del año anterior".
+- **`n_offsets=1`**: cuántas fechas equivalentes usa. Con 1, copia el valor tal cual. Con `n_offsets=3`, por ejemplo, tomaría el mismo mes de los 3 años anteriores y los combinaría con `agg_func`, que por defecto es la media.
+
+```python
+forecaster_baseline.fit(y=gift_train)
+```
+No entrena nada. Solo **guarda los últimos valores del train**, los que necesitará para copiar. Con `offset=12` y `n_offsets=1`, le bastan los últimos 12 meses.
+
+```python
+predicciones_baseline = forecaster_baseline.predict(steps=steps)
+```
+Predice `steps` periodos hacia delante; `steps` es el horizonte. Cada predicción es el valor de 12 meses antes:
+
+| Se predice | Copia el valor de |
+|---|---|
+| enero de 2024 | enero de 2023 |
+| febrero de 2024 | febrero de 2023 |
+| … | … |
+
+Si `steps > 12`, a partir del mes 13 la fecha equivalente cae dentro de lo que se está prediciendo. En ese caso reutiliza sus propias predicciones, así que repite el último año una y otra vez.
+
+```python
+predicciones_baseline
+```
+Muestra la serie con las predicciones, indexada por fecha.
+
+## Para qué sirve
+
+Es el **mínimo que un modelo tiene que superar**. Si un SVR o un Ridge no mejora a "copiar lo del año pasado", no aporta nada. La regla de la práctica lo exige: siempre se compara con al menos el naïve estacional.
+
+## En vuestra práctica
+
+Es justo lo que hace `evaluacion.baselines()`, pero con datos diarios:
+
+```python
+"Naïve": ForecasterEquivalentDate(offset=1, n_offsets=1),                          # el último día, repetido 7 veces
+"Naïve estacional": ForecasterEquivalentDate(offset=cte.periodo_estacional, n_offsets=1)  # offset=7: el mismo día de la semana anterior
+```
+
+En la clase, el periodo estacional es 12 porque la serie es mensual con ciclo anual. En vuestra serie es 7, porque es diaria con ciclo semanal; tu EDA lo confirma con la ACF. Por eso el MASE del SVR (0,66) significa que se equivoca un 34 % menos que el naïve estacional.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-10 00:24:26 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** a2b85b5d
+
+**Prompt literal**
+
+````text
+<ide_selection>The user selected the lines 1 to 4 from /home/enzoc/projects/machine_learning/practica2_demanda_electrica/src/svr.ipynb:
+**Conclusiones**
+
+El SVR en directo es el que menos variabilidad presenta, con 1356 MW ± 980.48, pero 
+_Pendiente: redactar tras ejecutar el notebook._ Mirar si el SVR solo con retardos mejora al naïve estacional (MASE < 1), si hay diferencia entre recursivo y directo, el sesgo (ME) y la variación entre folds.
+
+This may or may not be related to the current task.</ide_selection>
+
+
+<pasted_content id="9604">
+**Conclusiones**
+
+El SVR en directo es el que menos variabilidad presenta, con 1356 MW ± 980.48, pero 
+_Pendiente: redactar tras ejecutar el notebook._ Mirar si el SVR solo con retardos mejora al naïve estacional (MASE < 1), si hay diferencia entre recursivo y directo, el sesgo (ME) y la variación entre folds.
+</pasted_content id="9604">
+
+redactamelo
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.337)
+
+**Respuesta final**
+
+````markdown
+He redactado las conclusiones de la sección 3 (celda `svr-09`) en [svr.ipynb](practica2_demanda_electrica/src/svr.ipynb), con las cifras de las celdas 7 y 8. Son cuatro puntos:
+
+1. **Frente al naïve estacional:** el SVR directo baja el MAE un 14 % (MASE 0,91). El recursivo (MASE 1,01) apenas mejora. Ojo: en validación, el propio naïve estacional tiene un MASE de 1,06, así que el umbral de 1 no es la referencia justa.
+2. **Recursivo frente a directo:** el directo gana en todas las métricas, quizá porque el recursivo acumula errores al usar sus propias predicciones. A cambio tarda unas 8 veces más. Como en la sección 3 no hay prueba de Wilcoxon, no digo que la diferencia sea significativa y lo dejo para la sección 4.
+3. **Sesgo:** el recursivo no tiene sesgo (ME = 20 MW). El directo predice de media 286 MW por encima de lo real, en torno al 1 % de la demanda. Encaja con que la demanda bajó de 2021 a 2022. Lo he comprobado en `evaluacion.py`: ME = real − predicción, así que un ME negativo significa que el modelo se pasa.
+4. **Variación entre folds:** tu frase decía que el directo «es el que menos variabilidad presenta», y la he matizado. Es verdad en valor absoluto, pero en los tres modelos la desviación del MAE es en torno al 70 % de su media. Así que el directo no es más estable, solo tiene menos error.
+
+Dos cosas que debes revisar:
+- **Tu frase sin terminar:** en el archivo guardado no estaba, así que no la he continuado y he escrito la celda entera. Si tienes el notebook abierto con cambios sin guardar, VS Code puede avisarte de un conflicto. Quédate con la versión del disco o copia el texto a mano.
+- **Registro de IA:** el hook ya había guardado el prompt en `registro_ia_enzo.md`, así que no he añadido otra entrada. El `Análisis crítico` te toca rellenarlo a ti.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-10 01:07:12 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** e1b06fd6
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file /home/enzoc/projects/machine_learning/practica2_demanda_electrica/src/svr.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+quiero conectarme a la rama svr enzo
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.340)
+
+**Respuesta final**
+
+````markdown
+Ya estás en la rama `p2/enzo/svr`.
+
+- **Qué hice:** antes de cambiarme, puse la rama al día con `main` (commit `cd23fbe`), porque se había quedado en un commit antiguo. No tenía commits propios, así que no se ha perdido nada.
+- **Tus cambios sin commit siguen intactos:** el notebook `src/svr.ipynb`, los tres CSV de `resultados/svr*.csv` y los cambios de tu registro de IA.
+- **Ojo:** las 5 figuras del EDA de `docs/figuras/` (y su `.gitkeep`) aparecen como borradas en tu copia local. Si no las borraste a propósito, puedes recuperarlas con `git restore practica2_demanda_electrica/docs/figuras/`. Si estás a punto de hacer un commit, evita meter ese borrado sin querer.
+- La rama todavía no existe en GitHub. Cuando hagas el primer push, usa `git push -u origin p2/enzo/svr`.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---

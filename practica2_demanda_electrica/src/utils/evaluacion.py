@@ -160,6 +160,8 @@ def evaluar_test(candidatos, datos, inicio_test=None, **kwargs):
     """Evaluación en test: solo una vez, con los modelos ya elegidos; datos es la serie completa (train + test).
 
     candidatos = {"nombre": forecaster}: conviene pasar también los baselines para ver si el modelo les sigue ganando.
+    Si hay un multivariante, datos debe tener solo sus series (p. ej. datos[columnas_multi]): usa como serie cada
+    columna que recibe, y los univariantes solo leen la columna objetivo.
     Se usa el mismo esquema que en evaluar_horizonte (un origen por día y reentrenando cada refit_por_paso orígenes),
     para que el error de test se pueda comparar con el de validación. Reentrenar dentro del test no es fuga:
     cada reentrenamiento solo usa días anteriores al origen, que en la práctica ya serían conocidos.
@@ -342,7 +344,12 @@ def anotar_calendario(predicciones):
 
 
 def error_por_grupo(predicciones, grupo):
-    """MAE y número de predicciones por tipo de día ("dia_semana", "mes" o "festivo")."""
+    """MAE y número de predicciones por tipo de día ("dia_semana", "mes" o "festivo").
+
+    Para el día de la semana, usar las predicciones de un origen por día (evaluar_horizonte): los folds semanales
+    de crear_cv() empiezan en sábado, así que cada día de la semana cae siempre en el mismo paso (el sábado en t+1,
+    el viernes en t+7) y su error se mezclaría con el del paso del horizonte.
+    """
     p = anotar_calendario(predicciones)
     p["error_abs"] = (p["y_true"] - p["pred"]).abs()
     # con un origen por día cada fecha se predice varias veces (una por paso): entonces se separa también por paso
