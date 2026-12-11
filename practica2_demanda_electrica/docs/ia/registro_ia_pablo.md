@@ -346,3 +346,59 @@ He editado el notebook con un script de Python, porque la herramienta Read no pu
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+## 2026-12-10 19:33:14 +0100 · Claude Code
+
+- **Captura:** automática (hook)
+- **Sesión:** 1f47a7eb
+
+**Prompt literal**
+
+````text
+<ide_opened_file>The user opened the file c:\Users\pablo\Documents\master_ia_umu\machine_learning\practica\entregas\machine_learning\practica2_demanda_electrica\src\comparacion_modelos.ipynb in the IDE. This may or may not be related to the current task.</ide_opened_file>
+Okay, ya estoy con la comparación final de modelos. Los modelos de Rodrigo (LightGBM) @src/modelos_rodrigo.ipynb   y los de @src/svr.ipynb  (SVR). Ahora quiero hacer la evaluación en test cogiendo los finalistas de cada uno y el suyo, aunque con mi análisis a priori parece que la elección es SVR. Ayúdame a construir esa evaluación usando nuestro framework de @src/utils/series.py  y @src/evaluacion.ipynb  cuando se pueda usar. No me des todavía ningún resultado, que estoy a la espera de que mis compañeros me validen la conclusión.
+````
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.341)
+
+**Respuesta final**
+
+````markdown
+He construido la evaluación en test en la sección 5 de [comparacion_modelos.ipynb](src/comparacion_modelos.ipynb), pero no la he ejecutado: no he visto nada de 2023, así que no hay ningún resultado. La celda que usa el test lleva un bloqueo y no correrá hasta que el grupo valide la elección.
+
+Para las comprobaciones previas he usado solo datos hasta 2022:
+
+- **Mismos modelos que se eligieron:** reconstruidos en este notebook, los tres dan en validación exactamente el MAE guardado en `resultados/` (826,00, 857,54 y 860,11 MW).
+- **El código funciona:** lo he ejecutado entero con un corte falso en julio de 2022 y no ha fallado. De esa prueba solo he mirado que se generaran las tablas y los gráficos, no las métricas.
+
+## Qué contiene la sección 5
+
+| Apartado | Qué hace | ¿Usa 2023? |
+|---|---|---|
+| 5.1 | Tabla de los finalistas y dónde se eligió cada uno. `finalistas()` crea los modelos y `exogenas()` les da sus exógenas | No |
+| 5.2 | Comprueba con un `assert` que el MAE de validación de cada finalista coincide con el guardado | No |
+| 5.3 | **La única celda que usa el test.** Empieza con `ELECCION_VALIDADA = False` y un `assert`, así que «Ejecutar todo» se para ahí | Sí, cuando la desbloquees |
+| 5.4 | MAE de validación frente a test, con la proporción entre ellos, y error por paso de los dos años en un gráfico | Sí |
+| 5.5 | Diebold-Mariano por paso: el SVR frente a Ridge, LightGBM y el naïve estacional | Sí |
+| 5.6 | Error por día de la semana y en festivos, y gráfico de la demanda real con el SVR a 1 y a 7 días vista | Sí |
+
+Al final he dejado las conclusiones como preguntas, para cuando lo ejecutes.
+
+## Decisiones que debes poder defender
+
+- **Una llamada a `evaluar_test` por modelo:** la función pasa la misma `exog` a todos los candidatos de una llamada. Pero el SVR y Ridge usan el calendario *one-hot*, y LightGBM solo el festivo, con el día y el mes de `CalendarFeatures`.
+- **Las exógenas cubren también 2023:** el calendario y los festivos se conocen de antemano, así que no es una fuga.
+- **El MAE de test se compara con la media del error por paso de validación, no con el de los folds semanales.** `evaluar_test` predice desde cada día, como `evaluar_horizonte`. Con los 7 pasos igual de representados, esa media es el MAE global con el mismo esquema.
+- **Diebold-Mariano en lugar de Wilcoxon:** con un origen por día los folds se solapan, así que no hay semanas independientes que emparejar.
+- **Los modelos de referencia van al test:** los dos naïve, como recomienda el docstring de `evaluar_test`.
+
+## Para cuando el grupo valide
+
+Pon `ELECCION_VALIDADA = True` en la 5.3 y ejecuta desde la 5.1 hasta el final, una vez. Los tres modelos son deterministas (LightGBM tiene semilla fija y `n_jobs=1`), así que volver a ejecutar da lo mismo. Aun así, nada debería cambiar después de verlo.
+
+Otra cosa, ajena a esta sección: `resultados/` no tiene `svr_multivariante_pasos.csv`, así que el SVR multivariante falta en el gráfico de error por paso de la sección 2. Si lo queréis ahí, Enzo tendría que guardarlo en `svr.ipynb`.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
