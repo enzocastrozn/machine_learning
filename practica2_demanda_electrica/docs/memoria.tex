@@ -40,6 +40,9 @@ entrenamiento, 52 semanas de 2022 para validar con \textit{backtesting} y 2023 c
 RMSE, MAPE y MASE y frente a dos modelos de referencia, el naïve y el naïve estacional.
 Se ajustan tres familias de modelos (Ridge, LightGBM y SVR) y se comparan las estrategias recursiva,
 directa y multivariante.
+En validación, los tres mejoran al naïve estacional, pero no se distinguen entre sí.
+El modelo final, un SVR recursivo con el calendario como variable exógena, obtiene en el test un MAE de
+866~MW (MAPE del 3,15~\%), un 37~\% menos que el naïve estacional, y es el que mejor generaliza.
 \end{abstract}
 
 \begin{IEEEkeywords}
@@ -243,7 +246,10 @@ Al hacer muchas comparaciones a la vez, alguna saldría significativa por azar, 
 se corrigen con el método de Holm.
 \item \textbf{Diebold-Mariano}: compara dos modelos en un paso concreto del
 horizonte (por ejemplo, $t+7$), con las mismas fechas predichas.
-Sirve para ver si la estrategia recursiva acumula más error que la directa.
+Sirve para ver si la estrategia recursiva acumula más error que la directa y, en el test, para comparar
+el modelo elegido con los demás: con un origen cada día no hay bloques semanales para el Wilcoxon.
+Sus p-valores no se corrigen por hacer 7 comparaciones (una por paso), así que los cercanos a 0,05 se
+toman con cautela.
 \end{itemize}
 
 \subsection{Modelos}
@@ -628,30 +634,153 @@ aunque la curva de validación muestra que apenas le resta precisión.
 La Tabla~\ref{tab:comparacion} junta el modelo elegido por cada miembro, evaluados todos con los
 mismos 52 bloques de 2022.
 
+El SVR es el de menor error (826~MW, un 38~\% menos que el naïve estacional), seguido de Ridge
+(858~MW) y LightGBM (860~MW).
+Los tres mejoran al naïve estacional de forma significativa (Wilcoxon, p de Holm $\leq$ 0,0001): en una
+semana típica se equivocan entre 315 y 348~MW menos.
+Entre ellos, en cambio, ninguna diferencia es significativa (p de Holm = 1,0 en las tres parejas): están
+a menos de 35~MW, mientras que la desviación del MAE entre bloques es de 585 a 720~MW.
+Con 52 semanas no se puede afirmar que uno sea mejor que otro, así que la elección tiene que apoyarse
+también en otros criterios (Sección~\ref{sec:discusion}).
+
+El error a 7 días vista separa algo más a los modelos: el SVR y Ridge crecen más despacio (1.023 y
+1.044~MW) que LightGBM (1.165~MW).
+También lo hace el sobreajuste: el cociente entre el error de validación y el de entrenamiento a un día
+vista es de 1,1 en Ridge, 1,3 en el SVR y 4,2 en LightGBM, que en el entrenamiento casi memoriza los
+datos.
+En las tres familias, el multivariante con el precio y la generación es peor que el univariante elegido
+(953, 976 y 1.022~MW): el pasado de esas series no ayuda a predecir la demanda.
+
 \begin{table}[H]
-\caption{Modelo elegido de cada familia en validación (media de los 52 bloques de 2022)}
+\caption{Modelo elegido de cada familia en validación (media de los 52 bloques de 2022). $t+7$: MAE a 7
+días vista, con un origen cada día. Val./train: cociente entre el MAE de validación y el de
+entrenamiento a un día vista}
 \label{tab:comparacion}
 \centering
-\begin{tabular}{l c c c c c}
+\begin{tabular}{l c c c c c c c}
 \hline
-Modelo & MAE (MW) & RMSE (MW) & MAPE (\%) & MASE & ME (MW) \\
+Modelo & MAE (MW) & RMSE (MW) & MAPE (\%) & MASE & ME (MW) & $t+7$ (MW) & Val./train \\
 \hline
-SVR & 826 & 1.210 & 2,96 & 0,66 & $-206$ \\
-Ridge recursivo & 858 & 1.249 & 3,10 & 0,68 & $-336$ \\
-LightGBM recursivo & 860 & 1.232 & 3,02 & 0,68 & $-34$ \\
-Naïve estacional & 1.334 & 1.883 & 4,73 & 1,06 & $-27$ \\
-Naïve & 2.039 & 2.700 & 7,55 & 1,62 & $-1.025$ \\
+SVR & \textbf{826} & \textbf{1.210} & \textbf{2,96} & \textbf{0,66} & $-206$ & \textbf{1.023} & 1,3 \\
+Ridge recursivo & 858 & 1.249 & 3,10 & 0,68 & $-336$ & 1.044 & 1,1 \\
+LightGBM recursivo & 860 & 1.232 & 3,02 & 0,68 & $-34$ & 1.165 & 4,2 \\
+Naïve estacional & 1.334 & 1.883 & 4,73 & 1,06 & $-27$ & 1.329 & -- \\
+Naïve & 2.039 & 2.700 & 7,55 & 1,62 & $-1.025$ & 1.329 & -- \\
 \hline
 \end{tabular}
 \end{table}
 
-\subsection{Evaluación final en test}
+\subsection{Evaluación final en test}\label{sec:test}
+El test (2023) se usó una sola vez, con los modelos ya congelados y el SVR elegido por el grupo antes
+de verlo (Sección~\ref{sec:discusion}).
+Se evaluaron también Ridge y LightGBM, para comprobar si el empate de validación se mantenía, y los dos
+modelos de referencia.
+Antes se comprobó que los modelos reconstruidos dan exactamente el mismo MAE de validación que el que se
+guardó.
+El test usa un origen cada día, así que su MAE se compara con el de validación calculado de la misma
+forma, y no con el de los bloques semanales (Tabla~\ref{tab:test}).
 
-\section{Discusión y conclusiones}
+\begin{table}[H]
+\caption{Test (2023): un origen cada día y reentrenamiento cada 7 días. Validación: el mismo esquema
+sobre 2022}
+\label{tab:test}
+\centering
+\begin{tabular}{l c c c c c c}
+\hline
+Modelo & MAE validación & MAE test & Test / validación & MAPE (\%) & MASE & ME (MW) \\
+\hline
+SVR & 839 & \textbf{866} & \textbf{1,03} & \textbf{3,15} & \textbf{0,69} & $-161$ \\
+Ridge & 850 & 936 & 1,10 & 3,41 & 0,74 & $-313$ \\
+LightGBM recursivo & 922 & 1.068 & 1,16 & 3,80 & 0,85 & 195 \\
+Naïve estacional & 1.326 & 1.376 & 1,04 & 4,94 & 1,09 & 41 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{El SVR se confirma como el mejor.}
+En 2023 se equivoca 866~MW de media (MAPE del 3,15~\%), un 37~\% menos que el naïve estacional, y
+es el mejor en los 7 pasos del horizonte, de 477~MW a un día vista a 1.067~MW a siete
+(Fig.~\ref{fig:test_pasos}).
+
+\textit{Generalización.}
+De 2022 a 2023, el error del SVR sube un 3~\%, lo mismo que el del naïve estacional (4~\%): 2023 es
+algo más difícil para todos, pero el SVR no pierde nada propio.
+Ridge empeora un 10~\% y LightGBM un 16~\%, lo que encaja con su sobreajuste en validación (4,2).
+LightGBM es además el que más se degrada con el horizonte: a 7 días (1.455~MW) ya es peor que el naïve
+estacional (1.368~MW).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\linewidth]{comparacion_pasos_test_validacion.png}
+\caption{MAE en cada paso del horizonte: test 2023 (línea continua) frente a validación 2022 (línea
+discontinua), con un origen cada día.}
+\label{fig:test_pasos}
+\end{figure}
+
+\textit{Diferencias significativas.}
+En el test, algunas diferencias sí lo son (Diebold-Mariano): el SVR gana al naïve estacional y a LightGBM
+en los 7 pasos (p entre 0,004 y 0,021 frente a LightGBM) y a Ridge en los 3 primeros días (p $\leq$ 0,02);
+desde el cuarto, el SVR y Ridge no se distinguen.
+
+\textit{Dónde falla.}
+Los festivos son el punto débil de todos los modelos: el SVR se equivoca 1.509~MW en festivo frente a
+849~MW el resto de días, y el naïve estacional, que repite el mismo día de la semana anterior, llega a
+4.399~MW.
+Entre semana, el lunes es el día más difícil (964~MW en el SVR), probablemente porque sus retardos más
+recientes son el fin de semana.
+El SVR y Ridge siguen prediciendo de más (ME de $-161$ y $-313$~MW), mientras que LightGBM pasa a
+quedarse corto (195~MW).
+
+% Figura opcional, si queda sitio (las 15 páginas):
+% \begin{figure}[H]
+% \centering
+% \includegraphics[width=\linewidth]{test_svr_real_prediccion.png}
+% \caption{Test 2023: demanda real y predicción del SVR a 1 y a 7 días vista.}
+% \label{fig:test_svr}
+% \end{figure}
+
+\section{Discusión y conclusiones}\label{sec:discusion}
 
 \subsection{Mejor modelo y justificación}
+El modelo final es el \textbf{SVR recursivo} con 14 retardos, el calendario en \textit{one-hot}
+(día de la semana, mes y festivo), \texttt{C} = 100, \texttt{epsilon} = 0,1 y \texttt{gamma} = 0,001.
+Se eligió con la validación, antes de ver el test: es el de menor MAE (826~MW) y el mejor a 1 y a 7 días
+vista, con un sesgo moderado y un coste bajo (1,2~s por \textit{backtesting}).
+Como en validación los tres modelos no se distinguían, se eligió por ser el mejor en las métricas
+principales sin ser el más complejo.
+
+El test confirma la elección: el SVR mantiene su error (866~MW, solo un 3~\% más que en validación),
+sigue mejorando un 37~\% al naïve estacional y gana a LightGBM en todos los pasos.
+En la práctica, se equivoca de media un 3~\% de la demanda diaria, y unos 480~MW a un día vista.
 
 \subsection{Complejidad, interpretabilidad y robustez}
+La Tabla~\ref{tab:cualitativa} resume los tres modelos más allá del error.
+
+\begin{table}[H]
+\caption{Comparación cualitativa de los tres modelos elegidos}
+\label{tab:cualitativa}
+\centering
+\begin{tabular}{p{0.13\linewidth} p{0.25\linewidth} p{0.25\linewidth} p{0.27\linewidth}}
+\hline
+Modelo & Complejidad & Interpretabilidad & Robustez \\
+\hline
+SVR & Media: kernel RBF con 3 hiperparámetros; 1,2~s & Baja: no tiene coeficientes ni importancia de las
+variables & Buena: poco sobreajuste (1,3) y el que menos empeora en test (3~\%) \\
+Ridge & La más baja: 27 coeficientes; 0,3~s & Alta: cada coeficiente dice cuánto suma cada retardo, día o
+mes & Buena: sin sobreajuste (1,1), pero el mayor sesgo y un 10~\% peor en test \\
+LightGBM & La más alta: 600 árboles, 14 retardos; 2,3~s & Media: importancia de las variables & La más
+estable entre bloques en validación, pero sobreajusta (4,2) y empeora un 16~\% en test \\
+\hline
+\end{tabular}
+\end{table}
+
+\textbf{Ridge} es la alternativa si se prima entender el modelo: casi igual de preciso en validación, el
+más rápido y el único cuyos coeficientes se leen directamente (por ejemplo, el lunes suma y el festivo
+resta).
+\textbf{LightGBM} era el más estable entre semanas y el de menor sesgo en validación, pero su gran
+diferencia entre entrenamiento y validación anticipaba que podía empeorar fuera de 2022, y el test lo
+confirma.
+\textbf{El SVR} es el menos interpretable, pero el que mejor equilibra error, coste y robustez.
 
 \subsection{Lo que se ha aprendido}
 Del trabajo con LightGBM se obtienen varias conclusiones generales:
@@ -669,6 +798,19 @@ viernes siempre se predice a 7 días vista y parecía el peor día de la semana,
 el día más lejano. Con una predicción cada día se ve que el peor día es el lunes.
 \end{itemize}
 
+De la comparación entre los tres modelos:
+\begin{itemize}
+\item Con 52 semanas de validación, diferencias de unas decenas de MW entre modelos no son
+significativas: hace falta compararlos semana a semana (Wilcoxon) y decidir también por la complejidad,
+el sesgo y la robustez.
+\item El sobreajuste en validación avisa de cómo generaliza un modelo: LightGBM, el que más sobreajustaba,
+es el que más empeora en el test.
+\item La selección automática de variables no siempre ayuda: en Ridge quitaba casi todos los meses y
+empeoraba, así que lo seleccionado hay que comprobarlo con el \textit{backtesting}.
+\item El pasado del precio y de la generación no aporta en ninguno de los tres modelos: lo que explica la
+demanda es su propio pasado y el calendario.
+\end{itemize}
+
 \subsection{Limitaciones}
 \begin{itemize}
 \item Solo hay tres años de datos: no se pueden usar retardos de un año, y con 52 bloques de
@@ -678,6 +820,10 @@ dicen de qué comunidad es la demanda.
 \item La validación se ha usado para elegir variables e hiperparámetros, así que su error es algo
 optimista; la estimación sin sesgo es la del test.
 \item No se usan datos meteorológicos, como la temperatura, porque no están en el dataset.
+\item El modelo final predice de más (ME de $-161$~MW en el test), probablemente porque la demanda bajó
+de 2021 a 2022 y aprende de años con más consumo.
+\item No se han calculado intervalos de predicción: el modelo da un solo valor por día, sin su
+incertidumbre.
 \end{itemize}
 
 \subsection{Posibles mejoras y trabajo futuro}
