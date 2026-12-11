@@ -264,6 +264,30 @@ preentrenados (no tienen hiperparámetros que ajustar, que es una de las tareas)
 
 \subsubsection{Ridge}
 
+Ridge es un modelo de regresión lineal regularizado con penalización~\cite{tema2,nb_st1}: además del error,
+minimiza la suma de los coeficientes al cuadrado multiplicada por \texttt{alpha}.
+Con \texttt{alpha} = 0 es una regresión lineal normal; cuanto mayor es, más se encogen los coeficientes
+hacia 0 y más sencillo es el modelo.
+Se elige frente a la regresión sin penalizar porque los retardos de la demanda están muy correlacionados
+entre sí y, sin penalización, sus coeficientes salen inestables.
+
+Como la penalización depende de la escala de cada variable, la demanda y las exógenas se estandarizan
+dentro del \textit{forecaster} (\texttt{StandardScaler}).
+Sin escalar, los retardos (unos 28.000~MW) y el calendario (0 o 1) se penalizarían de forma muy
+distinta.
+
+El calendario entra en \textit{one-hot}: una columna para cada día de la semana, otra para cada mes y
+otra para el festivo.
+Un modelo lineal multiplica cada variable por un coeficiente, así que con el día como número del 0 al 6
+el domingo valdría «seis veces» el martes.
+Para el mes se descartó el seno y el coseno: con esas dos columnas, el modelo solo puede dibujar una
+onda al año, con un pico y un valle, y la demanda tiene dos picos, en enero (31.500~MW de media) y en
+julio (31.300~MW).
+
+Se ajustan los retardos (7, 14 o los que deja la selección automática) y \texttt{alpha}, en escala
+logarítmica entre 0,01 y 1.000: el rango va desde casi no penalizar hasta una penalización que aplana el
+modelo, y su efecto se nota por órdenes de magnitud.
+
 \subsubsection{LightGBM}
 LightGBM es un ensemble de tipo \textit{boosting}~\cite{tema2,nb_st1}: entrena árboles de decisión
 pequeños de uno en uno, y cada árbol nuevo corrige los errores que dejan los anteriores.
@@ -319,7 +343,80 @@ y el naïve estacional, 1.334~MW (MAPE del 4,7~\%).
 El naïve estacional es mucho mejor porque respeta el ciclo semanal: repetir el último día, como hace
 el naïve, falla mucho al pasar de un laborable a un fin de semana.
 
-\subsection{Ridge}
+\subsection{Ridge}\label{sec:res_ridge}
+La Tabla~\ref{tab:ridge_evolucion} resume cómo baja el error de Ridge con cada decisión.
+
+\begin{table}[H]
+\caption{Ridge: MAE en validación (MW) con cada decisión}
+\label{tab:ridge_evolucion}
+\centering
+\begin{tabular}{l c c}
+\hline
+Configuración & Recursivo & Directo \\
+\hline
+Por defecto (\texttt{alpha} = 1), 7 retardos & 1.382 & 1.243 \\
++ calendario y festivo & 868 & 904 \\
+\quad (multivariante: + precio y generación, 1 retardo) & -- & (953) \\
++ ajuste de retardos y \texttt{alpha} & \textbf{858} & -- \\
+\hline
+Naïve estacional & \multicolumn{2}{c}{1.334} \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Variables y estrategia.}
+Solo con retardos, Ridge apenas mejora al naïve estacional: el directo se queda en 1.243~MW (MASE de
+0,99) y el recursivo, en 1.382~MW, es incluso peor.
+El calendario es lo que marca la diferencia: el recursivo baja a 868~MW, un 35~\% menos que el naïve
+estacional, y gana de forma consistente (Wilcoxon, p de Holm = 0,0001; en una semana típica se equivoca
+324~MW menos).
+Con calendario, recursivo y directo no se distinguen (p = 0,32), así que se elige el recursivo, que es
+un solo modelo en vez de siete.
+El multivariante se queda en 953~MW, por encima del directo univariante con el que se compara (904~MW),
+aunque sin diferencia significativa (p = 0,22).
+
+\textit{Selección de variables.}
+RFECV, sobre 2021, conserva 10 de los 14 retardos y quita el viernes y 10 de los 12 meses.
+En el \textit{backtesting}, el calendario seleccionado empeora (1.002~MW, frente a 857,5~MW con el
+completo): sin los meses, el modelo pierde el ciclo del año, así que se usa el calendario completo.
+Como skforecast le pasa las filas al selector desordenadas, su validación interna no es temporal
+(\texttt{cv=3}), y por eso la selección se comprueba siempre con el \textit{backtesting}.
+
+\textit{Ajuste.}
+La mejor combinación es una semana de retardos y \texttt{alpha} = 10 (857,5~MW).
+Más retardos no ayudan (unos 903~MW con dos semanas).
+\texttt{alpha} apenas influye entre 0,01 y 10 (de 857,5 a 870~MW).
+Desde 100, el error de entrenamiento y el de validación suben juntos (con \texttt{alpha} = 1.000, 1.070
+y 1.241~MW a un día vista): la penalización aplana el modelo.
+
+\textit{Variantes descartadas.}
+Con \texttt{differentiation=1}, el modelo aprende el cambio respecto al día anterior y el sesgo casi
+desaparece (ME de $-17$~MW, frente a $-336$), pero el error sube a 1.087~MW, sobre todo a varios días
+vista (1.354~MW a $t+7$): al ir sumando cambios predichos, cada error se arrastra al día siguiente.
+Una media móvil de 7 días da lo mismo que sin ella (858~MW): para un modelo lineal, es una combinación
+de los 7 retardos que ya tiene.
+
+\textit{Sobreajuste, error por paso y sesgo.}
+No hay sobreajuste: a un día vista, el error de validación (511~MW) es 1,1 veces el de entrenamiento
+(469~MW).
+El error crece de 511~MW a un día vista a 1.044~MW a siete días.
+Con calendario, Ridge predice de más (ME de $-336$~MW).
+Una explicación posible es que la demanda media bajó de 29.437~MW en 2021 a 28.671~MW en 2022, y el
+efecto de cada mes se aprende con días de 2021, más altos.
+
+\textit{Interpretación.}
+Los coeficientes del modelo final, con todas las variables estandarizadas, muestran cómo predice.
+El retardo de un día es, con diferencia, el que más pesa (0,68), seguido del día de la semana: el lunes
+suma (0,34), porque viene de un domingo con poca demanda, y el sábado y el domingo restan ($-0{,}31$ y
+$-0{,}32$).
+El festivo resta $-0{,}18$.
+El retardo de 7 días casi no pesa (0,00): el ciclo semanal ya lo recoge el calendario.
+
+\textit{Modelo elegido.}
+Ridge recursivo con una semana de retardos, el calendario completo y \texttt{alpha} = 10: MAE de
+857,5~MW, MAPE del 3,1~\% y MASE de 0,68.
+Es el más rápido de los tres (0,3~s por \textit{backtesting}) y el único cuyos coeficientes se pueden
+leer directamente.
 
 \subsection{LightGBM}\label{sec:res_lgbm}
 La Tabla~\ref{tab:lgbm_evolucion} resume cómo baja el error de LightGBM con cada decisión.
