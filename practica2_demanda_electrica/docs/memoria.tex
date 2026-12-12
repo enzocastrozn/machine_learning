@@ -24,9 +24,9 @@
 
 \title{Predicción de la demanda eléctrica diaria en España a 7 días}
 
-\author{Enzo Alejandro Castro Rojas, Rodrigo Martínez Jiménez y Pablo Sánchez Mérida
-\thanks{Práctica 2 de Machine Learning.
-Máster Universitario en Inteligencia Artificial, Universidad de Murcia, curso 2026/2027.}}
+\author{Enzo Alejandro Castro Rojas, Rodrigo Martínez Jiménez y Pablo Sánchez Mérida\\
+\small Práctica 2 de Machine Learning.
+Máster Universitario en Inteligencia Artificial, Universidad de Murcia, curso 2026/2027.}
 
 \maketitle
 
@@ -53,9 +53,9 @@ LightGBM, SVR.
 \section{Introducción}
 
 \subsection{Contexto y motivación}
-\IEEEPARstart{R}{ed} Eléctrica de España (REE) es el operador del sistema eléctrico español.
+\IEEEPARstart{R} ed Eléctrica de España (REE) es el operador del sistema eléctrico español.
 A través de su servicio REData publica en abierto la demanda de energía, los precios del mercado y la
-generación por tecnología~\cite{enunciado}.
+generación por tecnología.
 Saber con una semana de antelación cuánta electricidad se va a consumir sirve para decidir qué
 centrales se ponen en marcha, comprar energía con tiempo y anticipar los días en los que la red va a
 estar más exigida~\cite{enunciado}.
@@ -66,7 +66,7 @@ El objetivo es predecir la demanda eléctrica real de cada uno de los 7 días si
 El modelo tiene que poder usarse en la práctica, así que al predecir solo puede usar datos que ya
 existan ese día.
 Para ello se revisa la calidad de los datos, se decide qué variables entran en los modelos y se
-comparan varios modelos de \textit{machine learning}, entrenados con la librería
+comparan varios modelos regresores, entrenados con la librería
 skforecast~\cite{nb_st1}, con un mismo esquema de validación.
 
 \section{Materiales}
@@ -93,13 +93,13 @@ Todas estas correcciones se programaron una sola vez y las usa todo el grupo, de
 modelos parten exactamente de los mismos datos diarios.
 
 \textit{Paso de horas a días.}
-La demanda diaria es la media de las 24 horas, en MW, la misma unidad del enunciado.
-Se descartó la suma del día (MWh) porque los días de cambio de hora tienen 23 o 25 horas, y la suma
-sube o baja un 4~\% sin que cambie el consumo real.
+La demanda diaria es la media de las horas del día, en MW, la misma unidad del enunciado.
+Se descartó la suma del día (MWh) por los cambios de hora: los dos domingos al año en que cambia
+la hora tienen 23 o 25 horas, y su suma baja o sube un 4~\% aunque se consuma lo mismo cada hora.
 Esa diferencia artificial es el doble de lo que suele separarse un domingo de los domingos de la
 semana anterior y la siguiente.
-Las demás variables horarias, que también son medias de cada hora, se pasan a días con la media.
-La generación ya viene por días.
+Las demás variables horarias, que también son medias de cada hora, se convierten a días con la media.
+En cuanto a la generación, esta ya viene por días.
 
 \textit{Horas sin demanda real.}
 Hay 6 días, dos por año, en los que falta la demanda real de 04:00 a 20:00.
@@ -113,19 +113,85 @@ Con la demanda prevista, el error medio es de 34~MW (0,12~\%), y con la semana a
 Otras opciones se equivocan más: hacer la media con las horas que quedan (1.887~MW de error, porque
 son horas de noche) o interpolar entre ellas (1.363~MW, porque una línea recta no ve el pico de
 mediodía).
-El relleno se hace antes de separar train y test sin que haya fuga de información: no se aprende nada
+El relleno se hace antes de separar train y test sin que haya fuga de información, es decir, no se aprende nada
 de los datos y solo usa datos de ese mismo día o de días anteriores.
 
 \textit{Otras columnas.}
 Los días a los que les faltan horas en otras columnas quedan como nulos en la tabla diaria, porque una
 media de pocas horas parece un valor real pero está sesgada; afecta a 6 días de la demanda prevista y
 de la programada.
-La columna de fuel y gas está vacía y se elimina.
+La columna de fuel y gas (\texttt{gen\_fuel\_gas}) está vacía y se elimina.
 El PVPC no tiene datos hasta el 1 de junio de 2021: usarlo haría perder 5 de los 12 meses del primer
 entrenamiento, y el precio \textit{spot} está completo, así que el PVPC no entra en los modelos.
 Los precios 0 y la generación negativa se dejan, porque son valores reales.
 
 \subsection{Análisis exploratorio}\label{sec:eda}
+El análisis usa solo 2021 y 2022 (730 días) de la tabla diaria ya corregida.
+2023 se reserva para el test, así que no influye en ninguna decisión.
+La demanda media es de 29.045~MW, con un mínimo de 20.692~MW (25 de diciembre de 2022) y un máximo
+de 36.930~MW (12 de enero de 2021).
+
+\textit{Tendencia y Estacionalidad}
+La descomposición aditiva con período de 7 días arroja una tendencia de (0,89) y una fuerza estacional de 0,87 (en escala 0 a 1), estos valores se contrastan con los siguientes métodos:
+1. Mediante la media móvil de 6 meses y de 1 año, se visualiza en la (Fig.~\ref{fig:eda}) que la serie no presenta una tendencia pronunciada,
+por lo que se descarta.
+2. Mediante la ACF se visualizan picos cada 7 días (Fig.~\ref{fig:eda_acf}), con lo que se comprueba que la demanda se parece a la del mismo día de la semana
+anterior y se justifica que se utilicen ciclos de 7 días en los modelos.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{eda_demanda.png}
+\caption{Demanda diaria de 2021 y 2022 y sus medias móviles de 180 y 365 días.}
+\label{fig:eda}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{eda_acf.png}
+\caption{ACF de la demanda diaria. (a) Hasta un año: sube de nuevo hacia los 182 días. (b) Hasta 60
+retardos: los picos caen en los múltiplos de 7 días.}
+\label{fig:eda_acf}
+\end{figure}
+
+\textit{Patrón dentro del año.}
+La demanda tiene dos máximos, en enero (31.476~MW de media) y en julio (31.345~MW), probablemente por la calefacción
+y la refrigeración, y sus mínimos en primavera y en octubre (26.746~MW).
+La ACF vuelve a subir hacia los 182 días (0,51), medio año, lo que encaja con esos dos máximos.
+Con solo dos años, este patrón es menos seguro que el semanal.
+
+\textit{Estacionariedad y transformaciones.}
+El test ADF rechaza que la serie no sea estacionaria (estadístico $-3{,}17$; p = 0,021), así que no es
+necesario diferenciarla.
+Tampoco hace falta una transformación de potencia, ya que la variabilidad de un día a otro no depende del
+nivel de aumento/disminución de la demanda 
+(el coeficiente de correlación mensual de la demanda en la serie original es, r = 0,22; p = 0,37).
+El logaritmo ($r = -0{,}45$) y la raíz cuadrada ($r = -0{,}14$) arrojan relación inversa y no son representativos
+Box-Cox ($r = 0{,}56$) genera variabilidad aún mayor, por lo que no funciona la transformada en este caso para disminuir el nivel.
+
+\textit{Días atípicos.}
+Se marcaron los días cuyo residuo de la descomposición se aparta más de 3 desviaciones típicas
+($\pm$2.116~MW).
+Son 18, y 14 de ellos son festivos nacionales, sobre todo Reyes, Todos los Santos y el 12 de octubre,
+con hasta 4.800~MW menos de lo que arrojaría el patrón semanal.
+Otros 3 son días señalados que no están en la lista nacional (Nochebuena de 2021, Jueves Santo de 2022
+y el 26 de diciembre de 2022, festivo en varias comunidades), y solo uno se desvía por encima.
+Los festivos son, por tanto, la principal fuente de error que no explica el ciclo semanal.
+
+\textit{Relación con otras variables.}
+La demanda está correlacionada con la generación total (0,72) y precio spot (0.10) en caso de generar un modelo multivariante, 
+pero su utilidad se decide con el \textit{backtesting}. Finalmente, en cuanto a la distribución, distribuye normal sin diferenciar (Fig.~\ref{fig:eda_hist}).
+(Sección~\ref{sec:metodos}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.55\linewidth]{eda_histograma.png}
+\caption{Distribución de la demanda diaria de 2021 y 2022, sin diferenciar.}
+\label{fig:eda_hist}
+\end{figure}
+
+De este análisis salen las decisiones de partida: usar la serie original, sin transformar ni
+diferenciar, con retardos de al menos una semana, el día de la semana, el mes y los festivos como
+variables candidatas.
 
 \subsection{Problemáticas detectadas}
 Del análisis de los datos salen los problemas que se tratan en la Sección~\ref{sec:metodos}:
@@ -327,6 +393,41 @@ También se prueba una búsqueda bayesiana con optuna~\cite{nb_st2}, que elige c
 los resultados de las anteriores, para comprobar si la rejilla se ha quedado corta.
 
 \subsubsection{SVR}
+El SVR (regresión con máquinas de vectores soporte)~\cite{tema2} busca una función lo más plana
+posible que deje la mayoría de los días dentro de un «tubo» de anchura \texttt{epsilon} alrededor de la
+demanda real.
+Solo se penalizan los errores que se salen del tubo, con un peso \texttt{C}.
+Con el kernel RBF, la predicción de un día se construye a partir de lo que se parece a los días del
+entrenamiento (los vectores soporte), así que el modelo no es lineal: puede aprender, por ejemplo, que
+un lunes de agosto no es la suma de «lunes» más «agosto», algo que Ridge no ve.
+El kernel RBF se eligió sin compararlo con datos: el lineal sería otro modelo lineal, ya cubierto por
+Ridge, y el polinómico tiene más hiperparámetros y extrapola peor.
+
+Como el SVR compara los días por distancias, el escalado es obligatorio: sin él, los retardos (unos
+28.000~MW) taparían por completo al calendario (0 o 1).
+La demanda y las exógenas se estandarizan dentro del \textit{forecaster} (\texttt{StandardScaler}),
+y al escalar la demanda, \texttt{epsilon} pasa a medirse en desviaciones típicas (0,1 son unos
+200~MW).
+Por la misma razón, el calendario entra en \textit{one-hot}: con el día de la semana como número del 0
+al 6, el domingo quedaría lejos del lunes y cerca del sábado solo por cómo se han numerado los días.
+
+La selección automática usa \texttt{SequentialFeatureSelector} hacia delante: empieza sin variables y
+añade, una a una, la que más baja el error, hasta que ninguna lo baja más de unos 10~MW.
+Se hace solo con 2021, y como skforecast le pasa las filas desordenadas, su validación interna no es
+temporal (\texttt{cv=3}), así que lo seleccionado se comprueba con el \textit{backtesting}.
+
+Se ajustan a la vez los retardos y los tres hiperparámetros:
+\begin{itemize}
+\item \texttt{C} (cuánto se castigan los errores fuera del tubo), de 0,1 a 1.000 en escala
+logarítmica, porque su efecto va por órdenes de magnitud. Un \texttt{C} bajo aplana el modelo, y uno
+alto le deja seguir cada punto del entrenamiento.
+\item \texttt{epsilon} (anchura del tubo): 0,01, 0,1 y 0,3, unos 20, 200 y 600~MW.
+\item \texttt{gamma} (radio de influencia de cada día en el kernel): el valor por defecto
+(\texttt{"scale"}) y valores fijos de 0,0001 a 0,1.
+\item Retardos: una semana, dos semanas o los que deja la selección automática.
+\end{itemize}
+La rejilla empezó en \texttt{C} $\leq$ 100 y \texttt{gamma} $\geq$ 0,01, pero los mejores valores
+quedaban en el borde, así que se amplió hasta que el mejor quedó dentro.
 
 \subsection{Entorno y reproducibilidad}
 El código está en la carpeta \texttt{practica2\_demanda\_electrica} del repositorio del grupo en
@@ -628,7 +729,100 @@ el que mejor aguanta a varios días vista y un único modelo en lugar de siete.
 Su punto débil es el sobreajuste (se equivoca 4,2 veces más en validación que en entrenamiento),
 aunque la curva de validación muestra que apenas le resta precisión.
 
-\subsection{SVR}
+\subsection{SVR}\label{sec:res_svr}
+La Tabla~\ref{tab:svr_evolucion} resume cómo baja el error del SVR con cada decisión.
+
+\begin{table}[H]
+\caption{SVR: MAE en validación (MW) con cada decisión}
+\label{tab:svr_evolucion}
+\centering
+\begin{tabular}{l c c}
+\hline
+Configuración & Recursivo & Directo \\
+\hline
+Por defecto (\texttt{C} = 1, \texttt{epsilon} = 0,1), 7 retardos & 1.269 & 1.146 \\
++ calendario y festivo & 945 & 957 \\
+\quad (multivariante: + precio y generación, 1 retardo) & -- & (1.022) \\
++ ajuste de retardos, \texttt{C}, \texttt{epsilon} y \texttt{gamma} & \textbf{826} & -- \\
+\hline
+Naïve estacional & \multicolumn{2}{c}{1.334} \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Variables y estrategia.}
+Solo con retardos, el SVR por defecto apenas mejora al naïve estacional: el directo se queda en
+1.146~MW (MASE de 0,91) y el recursivo, en 1.269~MW (MASE de 1,01), casi igual.
+Como en Ridge, el calendario es lo que marca la diferencia: el recursivo baja a 945~MW, un 29~\% menos
+que el naïve estacional, y gana de forma consistente (Wilcoxon, p de Holm = 0,001; en una semana típica
+se equivoca 299~MW menos).
+Con calendario, recursivo y directo no se distinguen (945 frente a 957~MW, p = 0,50), así que se elige
+el recursivo: es un solo modelo en vez de siete y tarda menos de la mitad (0,7 frente a 1,8~s).
+El multivariante se queda en 1.022~MW, peor que el directo univariante con el que se compara
+(p de Holm = 0,01).
+
+\textit{Selección de variables.}
+\texttt{SequentialFeatureSelector} se queda con 4 de los 14 retardos (1, 3, 7 y 8 días) y, del
+calendario, solo con el lunes, el sábado y el domingo, sin meses ni festivo.
+En el \textit{backtesting} no generaliza: con el calendario seleccionado, el mejor MAE es de 956~MW,
+frente a 826~MW con el completo, y las 10 mejores combinaciones usan el calendario completo.
+Los retardos seleccionados quedan en cuarto lugar (845~MW).
+Como en Ridge, el selector, entrenado solo con 2021 y con una validación no temporal, quita los meses,
+que en 2022 sí ayudan.
+
+\textit{Ajuste.}
+La mejor combinación es dos semanas de retardos, \texttt{C} = 100, \texttt{epsilon} = 0,1 y
+\texttt{gamma} = 0,001 (826~MW), un 28~\% menos que el SVR directo por defecto.
+Tras ampliar la rejilla, ningún valor queda en el borde.
+Un \texttt{C} alto con un \texttt{gamma} bajo significa que el modelo se ajusta bastante a los datos,
+pero con un kernel muy amplio que lo mantiene suave.
+
+\textit{Retardos.}
+Como 14 era el máximo de la rejilla de retardos, se probaron también 21: el error sube a 841~MW, y a 7
+días vista de 1.023 a 1.107~MW, así que más retardos no ayudan.
+Frente a una semana (852~MW), dos semanas mejoran en los 7 pasos, pero la diferencia no es
+significativa (p de Holm = 1,0; en una semana típica, 1~MW) y viene de unas pocas semanas.
+Se eligen dos semanas porque, además del menor error, tienen menos sesgo: el ME pasa de $-352$~MW con
+7 retardos a $-206$~MW con 14.
+
+\textit{Variantes descartadas.}
+Con \texttt{differentiation=1}, el sesgo casi desaparece (ME de 93~MW, frente a $-206$), pero el error
+sube a 1.044~MW, sobre todo a 7 días vista (1.285~MW), porque cada error se arrastra al día siguiente.
+El RMSE pasa de 1.210 a 1.541~MW: algunas semanas tienen errores muy grandes.
+Una media móvil de 7 días da lo mismo que sin ella (826~MW): con dos semanas de retardos, el SVR ya
+recoge el nivel de la última semana.
+
+\textit{Sobreajuste, error por paso y sesgo.}
+No hay un sobreajuste preocupante: a un día vista, el error de validación (486~MW) es 1,3 veces el de
+entrenamiento (378~MW), algo más que en Ridge, como cabe esperar de un modelo no lineal.
+La curva de validación de \texttt{C} (Tabla~\ref{tab:svr_curva_c}) lo confirma: con \texttt{C} bajo
+el modelo se queda corto en entrenamiento y en validación, el mínimo de validación está en
+\texttt{C} = 100, el mismo valor que elige la búsqueda, y con \texttt{C} = 1.000 el error de
+entrenamiento sigue bajando, pero el de validación sube: el modelo empieza a seguir el ruido.
+El error crece de 486~MW a un día vista a 1.023~MW a siete días.
+El mayor salto es de $t+1$ a $t+2$ (240~MW más), el primer paso en el que el recursivo usa una
+predicción suya como dato.
+Como Ridge, el SVR predice de más (ME de $-206$~MW).
+
+\begin{table}[H]
+\caption{SVR: curva de validación de \texttt{C}. MAE (MW) a un día vista, con el resto de
+hiperparámetros del modelo elegido}
+\label{tab:svr_curva_c}
+\centering
+\begin{tabular}{l c c c c c}
+\hline
+\texttt{C} & 0,1 & 1 & 10 & 100 & 1.000 \\
+\hline
+Entrenamiento & 1.535 & 637 & 441 & 378 & 329 \\
+Validación & 1.783 & 805 & 533 & \textbf{486} & 530 \\
+\hline
+\end{tabular}
+\end{table}
+
+\textit{Modelo elegido.}
+SVR recursivo con dos semanas de retardos, el calendario completo en \textit{one-hot}, \texttt{C} =
+100, \texttt{epsilon} = 0,1 y \texttt{gamma} = 0,001: MAE de 826~MW, MAPE del 2,96~\%, MASE de 0,66 y
+1,2~s por \textit{backtesting}.
 
 \subsection{Comparación de los modelos}\label{sec:comparacion}
 La Tabla~\ref{tab:comparacion} junta el modelo elegido por cada miembro, evaluados todos con los
@@ -731,13 +925,17 @@ recientes son el fin de semana.
 El SVR y Ridge siguen prediciendo de más (ME de $-161$ y $-313$~MW), mientras que LightGBM pasa a
 quedarse corto (195~MW).
 
-% Figura opcional, si queda sitio (las 15 páginas):
-% \begin{figure}[H]
-% \centering
-% \includegraphics[width=\linewidth]{test_svr_real_prediccion.png}
-% \caption{Test 2023: demanda real y predicción del SVR a 1 y a 7 días vista.}
-% \label{fig:test_svr}
-% \end{figure}
+La Fig.~\ref{fig:test_svr} muestra la predicción del SVR en todo 2023.
+A un día vista sigue casi exactamente la demanda real; a siete días recoge bien el ciclo semanal y el
+de las estaciones, pero se separa más en los cambios bruscos, como la Semana Santa de abril o
+agosto, y en esas semanas tiende a quedarse por encima.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\linewidth]{test_svr_real_prediccion.png}
+\caption{Test 2023: demanda real y predicción del SVR a 1 y a 7 días vista.}
+\label{fig:test_svr}
+\end{figure}
 
 \section{Discusión y conclusiones}\label{sec:discusion}
 
@@ -752,6 +950,41 @@ principales sin ser el más complejo.
 El test confirma la elección: el SVR mantiene su error (866~MW, solo un 3~\% más que en validación),
 sigue mejorando un 37~\% al naïve estacional y gana a LightGBM en todos los pasos.
 En la práctica, se equivoca de media un 3~\% de la demanda diaria, y unos 480~MW a un día vista.
+
+\subsection{Por qué predice mejor el SVR}
+Hay que matizar primero cuánto mejor es: en validación, los tres modelos no se distinguen, y en el test
+el SVR gana a LightGBM en los 7 pasos, pero a Ridge solo en los 3 primeros días.
+Con un único año de test, estas diferencias no son definitivas.
+Aun así, los resultados apuntan a tres razones:
+\begin{itemize}
+\item \textbf{Frente a Ridge, puede aprender interacciones.}
+Ridge aplica los mismos coeficientes a los retardos sea cual sea el día que se predice, así que el
+efecto de «venir de un fin de semana» o de «ser festivo» se suma siempre igual.
+El kernel RBF compara cada día con los días parecidos del entrenamiento, y puede aprender que esos
+casos se comportan distinto.
+Encaja con dónde se separan los dos en el test: la mayor diferencia está en los festivos (1.509
+frente a 1.863~MW) y en los lunes (964 frente a 1.098~MW), mientras que de miércoles a viernes están
+mucho más cerca (por ejemplo, 813 frente a 843~MW el viernes).
+También tiene menos sesgo ($-161$ frente a $-313$~MW), en parte porque usa dos semanas de retardos.
+\item \textbf{Frente a LightGBM, generaliza mejor.}
+El SVR apenas sobreajusta (1,3) y su error solo sube un 3~\% de 2022 a 2023, lo mismo que el del naïve
+estacional, mientras que LightGBM, que casi memoriza el entrenamiento (4,2), empeora un 16~\%.
+Además, LightGBM necesita la diferenciación para seguir el nivel de la demanda, y al ir sumando
+cambios predichos el error se acumula con el horizonte: a 7 días vista se equivoca 1.455~MW, frente a
+1.067~MW del SVR.
+Es el mismo efecto que se vio al diferenciar Ridge y el SVR (Secciones~\ref{sec:res_ridge}
+y~\ref{sec:res_svr}).
+El SVR no la necesita (sin diferenciar se equivoca 826~MW, y diferenciado, 1.044~MW): con un kernel tan
+amplio, su predicción cambia de forma continua con los retardos, mientras que un árbol solo puede
+devolver medias de los valores que vio al entrenar.
+\item \textbf{Es un término medio entre los dos.}
+Con \texttt{C} = 100 se ajusta bastante a los datos, pero con \texttt{gamma} = 0,001 el kernel es muy
+amplio y la función que aprende es suave.
+Es más flexible que un modelo lineal, pero no tanto como para seguir el ruido del entrenamiento, como
+muestra la curva de validación de \texttt{C} (Tabla~\ref{tab:svr_curva_c}).
+\end{itemize}
+Estas razones son una interpretación de los resultados y no se han comprobado por separado: por
+ejemplo, no se ha probado un Ridge con interacciones entre el día de la semana y los retardos.
 
 \subsection{Complejidad, interpretabilidad y robustez}
 La Tabla~\ref{tab:cualitativa} resume los tres modelos más allá del error.
@@ -798,6 +1031,36 @@ viernes siempre se predice a 7 días vista y parecía el peor día de la semana,
 el día más lejano. Con una predicción cada día se ve que el peor día es el lunes.
 \end{itemize}
 
+Del trabajo con Ridge:
+\begin{itemize}
+\item La forma de codificar las variables importa tanto como elegirlas. En un modelo lineal, el día de
+la semana tiene que ir en \textit{one-hot}, y para el mes no sirven el seno y el coseno, que solo
+dibujan una onda al año, cuando la demanda tiene dos máximos (enero y julio).
+\item Si las variables están bien elegidas, la penalización apenas importa: \texttt{alpha} cambia el
+error muy poco entre 0,01 y 10, y solo a partir de 100 aplana el modelo.
+\item La diferenciación no es buena para todos los modelos: a LightGBM le permite seguir la bajada de la
+demanda, pero en Ridge, y también en el SVR, quita el sesgo a cambio de más error, porque cada error
+predicho se arrastra al día siguiente.
+\item Un modelo lineal se puede leer directamente: el retardo de un día y el día de la semana son lo que
+más pesa, y el retardo de 7 días casi no aporta porque el ciclo semanal ya lo recoge el calendario.
+\end{itemize}
+
+Del trabajo con el SVR:
+\begin{itemize}
+\item En un modelo basado en distancias, cómo se presentan los datos es parte del modelo: sin escalar,
+los retardos (unos 28.000~MW) taparían al calendario, y con el día de la semana como número, el domingo
+quedaría «cerca» del sábado y lejos del lunes solo por cómo se han numerado.
+\item El SVR depende mucho más de sus hiperparámetros que Ridge: por defecto apenas mejora al naïve
+estacional, y el ajuste baja su error un 28~\%.
+\item La curva de validación de \texttt{C} muestra de forma clara los dos extremos: con \texttt{C} bajo
+el modelo se queda corto en entrenamiento y en validación, y con \texttt{C} alto sigue mejorando en
+entrenamiento, pero empeora en validación. El mejor valor de la curva coincide con el que elige la búsqueda.
+\item Cuando el mejor valor queda en el borde de la rejilla, hay que ampliarla: pasó con \texttt{C},
+\texttt{gamma} y los retardos, y solo al ampliarla se comprobó que el óptimo estaba dentro.
+\item En la estrategia recursiva, el mayor salto de error es de $t+1$ a $t+2$, el primer paso en el que
+el modelo usa una predicción suya como dato.
+\end{itemize}
+
 De la comparación entre los tres modelos:
 \begin{itemize}
 \item Con 52 semanas de validación, diferencias de unas decenas de MW entre modelos no son
@@ -805,7 +1068,7 @@ significativas: hace falta compararlos semana a semana (Wilcoxon) y decidir tamb
 el sesgo y la robustez.
 \item El sobreajuste en validación avisa de cómo generaliza un modelo: LightGBM, el que más sobreajustaba,
 es el que más empeora en el test.
-\item La selección automática de variables no siempre ayuda: en Ridge quitaba casi todos los meses y
+\item La selección automática de variables no siempre ayuda: en Ridge y en el SVR quitaba los meses y
 empeoraba, así que lo seleccionado hay que comprobarlo con el \textit{backtesting}.
 \item El pasado del precio y de la generación no aporta en ninguno de los tres modelos: lo que explica la
 demanda es su propio pasado y el calendario.

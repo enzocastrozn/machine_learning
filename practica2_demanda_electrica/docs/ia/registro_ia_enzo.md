@@ -5922,3 +5922,35 @@ Después ya puedes fusionar el PR con los comandos de antes.
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
 
 ---
+
+**Modelo:** claude-opus-5-5 (versión de la herramienta: 2.1.341)
+
+**Respuesta final**
+
+````markdown
+Son dos formas de decir **con cuánta antelación se hace la predicción**.
+
+- **A un día vista (t+1):** se predice mañana. Por ejemplo, el domingo por la noche se predice la demanda del lunes.
+- **A 7 días vista (t+7):** se predice dentro de una semana. El mismo domingo por la noche se predice la demanda del domingo siguiente.
+
+Cada día t el modelo predice los 7 días siguientes a la vez, de t+1 a t+7. El lunes 10 de abril, por ejemplo, se puede predecir de siete formas distintas:
+
+| Cuándo se predice | Antelación |
+|---|---|
+| Domingo 9 | a 1 día vista |
+| Sábado 8 | a 2 días vista |
+| … | … |
+| Lunes 3 | a 7 días vista |
+
+**En el gráfico del test:**
+- **La línea azul (a 1 día vista)** es, para cada fecha, la predicción hecha el día anterior. Está muy pegada a la real porque el modelo conoce la demanda de ayer.
+- **La línea naranja (a 7 días vista)** es la predicción de cada fecha hecha una semana antes. Se separa más porque:
+  - el modelo no sabe qué ha pasado en esos 6 días intermedios;
+  - al ser recursivo, usa sus propias predicciones de esos días como si fueran datos reales, y los errores se van sumando.
+
+Por eso el error crece con la antelación: en el test, el SVR se equivoca **477 MW a un día vista** y **1.067 MW a 7 días vista**.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
