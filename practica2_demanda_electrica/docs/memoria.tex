@@ -409,7 +409,7 @@ Como el SVR compara los días por distancias, el escalado es obligatorio: sin é
 28.000~MW) taparían por completo al calendario (0 o 1).
 La demanda y las exógenas se estandarizan dentro del \textit{forecaster} (\texttt{StandardScaler}),
 y al escalar la demanda, \texttt{epsilon} pasa a medirse en desviaciones típicas (0,1 son unos
-200~MW).
+270~MW).
 Por la misma razón, el calendario entra en \textit{one-hot}: con el día de la semana como número del 0
 al 6, el domingo quedaría lejos del lunes y cerca del sábado solo por cómo se han numerado los días.
 
@@ -423,7 +423,7 @@ Se ajustan a la vez los retardos y los tres hiperparámetros:
 \item \texttt{C} (cuánto se castigan los errores fuera del tubo), de 0,1 a 1.000 en escala
 logarítmica, porque su efecto va por órdenes de magnitud. Un \texttt{C} bajo aplana el modelo, y uno
 alto le deja seguir cada punto del entrenamiento.
-\item \texttt{epsilon} (anchura del tubo): 0,01, 0,1 y 0,3, unos 20, 200 y 600~MW.
+\item \texttt{epsilon} (anchura del tubo): 0,01, 0,1 y 0,3, unos 27, 270 y 800~MW.
 \item \texttt{gamma} (radio de influencia de cada día en el kernel): el valor por defecto
 (\texttt{"scale"}) y valores fijos de 0,0001 a 0,1.
 \item Retardos: una semana, dos semanas o los que deja la selección automática.
@@ -664,7 +664,7 @@ skforecast suma los cambios hasta llegar a $t+7$. Por eso pierde aquí su ventaj
   /pgf/number format/use comma, /pgf/number format/1000 sep={.},
   legend pos=south east, legend cell align=left, grid=major, grid style={gray!25},
 ]
-\addplot[mark=o, black, dashed] coordinates {(1,1298) (2,1317) (3,1331) (4,1336) (5,1336) (6,1333) (7,1329)};
+\addplot[mark=o, black, dashed, mark options={solid}] coordinates {(1,1298) (2,1317) (3,1331) (4,1336) (5,1336) (6,1333) (7,1329)};
 \addplot[mark=*, blue] coordinates {(1,508) (2,761) (3,884) (4,988) (5,1040) (6,1105) (7,1165)};
 \addplot[mark=square*, orange] coordinates {(1,497) (2,762) (3,928) (4,1030) (5,1125) (6,1255) (7,1350)};
 \addplot[mark=triangle*, green!50!black] coordinates {(1,557) (2,816) (3,942) (4,1044) (5,1116) (6,1206) (7,1266)};
@@ -937,8 +937,8 @@ quedarse corto (195~MW).
 
 La Fig.~\ref{fig:test_svr} muestra la predicción del SVR en todo 2023.
 A un día vista sigue casi exactamente la demanda real; a siete días recoge bien el ciclo semanal y el
-de las estaciones, pero se separa más en los cambios bruscos, como la Semana Santa de abril o
-agosto, y en esas semanas tiende a quedarse por encima.
+de las estaciones, pero se separa más en los cambios bruscos: en la Semana Santa de abril se queda por
+encima, y a finales de agosto se queda corto en la subida de la demanda y se pasa la semana siguiente.
 
 \begin{figure}[H]
 \centering
