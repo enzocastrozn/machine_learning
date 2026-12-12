@@ -53,7 +53,7 @@ LightGBM, SVR.
 \section{Introducción}
 
 \subsection{Contexto y motivación}
-\IEEEPARstart{R} ed Eléctrica de España (REE) es el operador del sistema eléctrico español.
+\IEEEPARstart{R}{}ed Eléctrica de España (REE) es el operador del sistema eléctrico español.
 A través de su servicio REData publica en abierto la demanda de energía, los precios del mercado y la
 generación por tecnología.
 Saber con una semana de antelación cuánta electricidad se va a consumir sirve para decidir qué
@@ -110,8 +110,8 @@ El método se eligió con una simulación: en 697 días completos de 2021 y 2022
 horas y se comparó la media del día reconstruida con la verdadera.
 Con la demanda prevista, el error medio es de 34~MW (0,12~\%), y con la semana anterior escalada, de
 366~MW (1,3~\%).
-Otras opciones se equivocan más: hacer la media con las horas que quedan (1.887~MW de error, porque
-son horas de noche) o interpolar entre ellas (1.363~MW, porque una línea recta no ve el pico de
+Otras opciones se equivocan más: hacer la media con las horas que quedan (1.955~MW de error medio,
+porque son horas de noche) o interpolar entre ellas (1.459~MW, porque una línea recta no ve el pico de
 mediodía).
 El relleno se hace antes de separar train y test sin que haya fuga de información, es decir, no se aprende nada
 de los datos y solo usa datos de ese mismo día o de días anteriores.
@@ -128,7 +128,7 @@ Los precios 0 y la generación negativa se dejan, porque son valores reales.
 \subsection{Análisis exploratorio}\label{sec:eda}
 El análisis usa solo 2021 y 2022 (730 días) de la tabla diaria ya corregida.
 2023 se reserva para el test, así que no influye en ninguna decisión.
-La demanda media es de 29.045~MW, con un mínimo de 20.692~MW (25 de diciembre de 2022) y un máximo
+La demanda media es de 29.054~MW, con un mínimo de 20.692~MW (25 de diciembre de 2022) y un máximo
 de 36.930~MW (12 de enero de 2021).
 
 \textit{Tendencia y Estacionalidad}
@@ -160,12 +160,12 @@ La ACF vuelve a subir hacia los 182 días (0,51), medio año, lo que encaja con 
 Con solo dos años, este patrón es menos seguro que el semanal.
 
 \textit{Estacionariedad y transformaciones.}
-El test ADF rechaza que la serie no sea estacionaria (estadístico $-3{,}17$; p = 0,021), así que no es
+El test ADF rechaza que la serie no sea estacionaria (estadístico $-3{,}49$; p = 0,008), así que no es
 necesario diferenciarla.
 Tampoco hace falta una transformación de potencia, ya que la variabilidad de un día a otro no depende del
 nivel de aumento/disminución de la demanda 
-(el coeficiente de correlación mensual de la demanda en la serie original es, r = 0,22; p = 0,37).
-El logaritmo ($r = -0{,}45$) y la raíz cuadrada ($r = -0{,}14$) arrojan relación inversa y no son representativos
+(el coeficiente de correlación mensual de la demanda en la serie original es, r = 0,22; p = 0,30).
+El logaritmo ($r = -0{,}45$) y la raíz cuadrada ($r = -0{,}14$) arrojan relación inversa y no son representativos.
 Box-Cox ($r = 0{,}56$) genera variabilidad aún mayor, por lo que no funciona la transformada en este caso para disminuir el nivel.
 
 \textit{Días atípicos.}
@@ -178,9 +178,9 @@ y el 26 de diciembre de 2022, festivo en varias comunidades), y solo uno se desv
 Los festivos son, por tanto, la principal fuente de error que no explica el ciclo semanal.
 
 \textit{Relación con otras variables.}
-La demanda está correlacionada con la generación total (0,72) y precio spot (0.10) en caso de generar un modelo multivariante, 
-pero su utilidad se decide con el \textit{backtesting}. Finalmente, en cuanto a la distribución, distribuye normal sin diferenciar (Fig.~\ref{fig:eda_hist}).
-(Sección~\ref{sec:metodos}).
+La demanda está correlacionada con la generación total (0,72) y precio spot (0,10) en caso de generar un modelo multivariante, 
+pero su utilidad se decide con el \textit{backtesting} (Sección~\ref{sec:metodos}).
+Finalmente, en cuanto a la distribución, se parece a una normal sin diferenciar (Fig.~\ref{fig:eda_hist}).
 
 \begin{figure}[H]
 \centering
@@ -218,7 +218,8 @@ Para predecir 7 días seguidos hay dos estrategias~\cite{tema3,nb_st1}:
 su predicción se usa como dato para predecir el día después, hasta llegar a $t+7$. Es más sencilla,
 pero los errores de los primeros pasos pueden acumularse.
 \item \textbf{Directa} (\texttt{ForecasterDirect}): se entrena un modelo para cada paso, de modo que
-el de $t+7$ aprende directamente a predecir a 7 días. No acumula errores, pero son siete modelos.
+el de $t+7$ aprende directamente a predecir a 7 días. No usa sus propias predicciones, pero son siete
+modelos y, si la serie se diferencia, también acumula errores al sumar los cambios.
 \end{itemize}
 Además, cada miembro prueba un modelo \textbf{multivariante}
 (\texttt{ForecasterDirectMultiVariate}), que aprende también de los valores pasados del precio y de
@@ -287,8 +288,8 @@ Además se dan otras tres métricas, cada una por un motivo:
 \begin{itemize}
 \item \textbf{RMSE}: castiga más los errores grandes, que son los que pueden poner en apuros a la red.
 \item \textbf{MAPE}: el error en porcentaje de la demanda, fácil de comunicar.
-\item \textbf{MASE}~\cite{tema3}: el MAE dividido entre el del naïve estacional en el
-entrenamiento. Un MASE menor que 1 significa que el modelo se equivoca menos que repetir la semana
+\item \textbf{MASE}~\cite{tema3}: el MAE dividido entre el del naïve estacional en 2021 y 2022,
+todo lo anterior al test. Un MASE menor que 1 significa que el modelo se equivoca menos que repetir la semana
 anterior.
 \end{itemize}
 El \textbf{ME} (error medio, con signo) solo se usa para ver el sesgo: si el modelo tiende a pasarse
@@ -314,8 +315,8 @@ se corrigen con el método de Holm.
 horizonte (por ejemplo, $t+7$), con las mismas fechas predichas.
 Sirve para ver si la estrategia recursiva acumula más error que la directa y, en el test, para comparar
 el modelo elegido con los demás: con un origen cada día no hay bloques semanales para el Wilcoxon.
-Sus p-valores no se corrigen por hacer 7 comparaciones (una por paso), así que los cercanos a 0,05 se
-toman con cautela.
+Sus p-valores no se corrigen por hacer 7 comparaciones (una por paso), así que los que están entre 0,01
+y 0,05 se toman con cautela.
 \end{itemize}
 
 \subsection{Modelos}
@@ -367,10 +368,11 @@ Puede captar relaciones no lineales, como que la demanda de un lunes dependa de 
 domingo que la de un jueves del miércoles, y a los árboles no les hace falta escalar las variables.
 
 Tiene un problema importante en series temporales: un árbol predice siempre una media de los valores
-que vio al entrenar, así que \textbf{no puede predecir valores fuera de ese rango}.
-Si la demanda baja de un año a otro, como pasa entre 2021 y 2022, el modelo no puede seguirla.
-Por eso se prueba la diferenciación~\cite{nb_analisis} (\texttt{differentiation=1}): el modelo aprende el cambio de la
-demanda respecto al día anterior, y skforecast suma esos cambios para volver a la demanda.
+que vio al entrenar, así que \textbf{no puede predecir valores fuera de ese rango} y, dentro de él,
+aproxima la demanda a saltos.
+Por eso se prueba la diferenciación~\cite{nb_analisis} (\texttt{differentiation=1}), aunque la serie
+sea estacionaria (Sección~\ref{sec:eda}): el modelo aprende el cambio de la demanda respecto al día
+anterior, y skforecast suma esos cambios para volver a la demanda.
 
 Las variables de calendario (día de la semana y mes) se dan como números, que a un árbol le bastan, y
 el festivo entra como variable exógena con la lista común de festivos nacionales.
@@ -554,9 +556,13 @@ Naïve estacional & \multicolumn{2}{c}{1.334} \\
 
 \subsubsection{Diferenciación}
 Es el cambio que más mejora.
-Sin diferenciar, el recursivo por defecto (1.402~MW) ni siquiera llega al naïve estacional, porque los
-árboles no pueden seguir la bajada de la demanda de 2022.
-Con la diferenciación, los dos modelos lo mejoran.
+Sin diferenciar, el recursivo por defecto (1.402~MW) ni siquiera llega al naïve estacional; con la
+diferenciación, los dos modelos lo mejoran.
+El motivo habitual es que un árbol no puede salirse del rango que vio al entrenar, pero aquí casi no
+influye: solo 3 de los 364 días de 2022 quedan fuera, y el sesgo del recursivo es pequeño (ME de
+$-33$~MW).
+Lo que cambia es que el modelo parte del último valor real y solo aprende el cambio de cada día, y así
+acierta mejor la forma de la semana.
 A partir de aquí todos los LightGBM están diferenciados.
 
 \subsubsection{Variables}
@@ -583,8 +589,7 @@ nada nuevo. Empeoran el recursivo (de 979 a 1.000~MW) y el directo (de 930 a 944
 \item \textbf{Selección automática} con RFECV, que quita una a una las variables menos importantes y
 se queda con el número que da menos error.
 En el recursivo no quita ninguna.
-En el directo solo quita el festivo, porque solo mira el modelo del paso 1, y el MAE empeora de 997 a
-1.060~MW, así que se rechaza.
+En el directo solo quita el festivo, y el MAE empeora de 997 a 1.060~MW, así que se rechaza.
 \end{itemize}
 
 \subsubsection{Ajuste de hiperparámetros}
@@ -643,11 +648,11 @@ La Fig.~\ref{fig:lgbm_pasos} muestra el error a cada distancia.
 El error crece con el horizonte: en el recursivo, el MAE pasa de 508~MW a un día vista a 1.165~MW a
 siete días (el MASE, de 0,40 a 0,92).
 El naïve estacional se equivoca igual en todos los pasos, porque siempre copia la semana anterior.
-El recursivo no acumula más error que el directo, sino al revés: a partir de $t+3$ se equivoca menos,
-y la diferencia es significativa en $t+6$ y $t+7$ (Diebold-Mariano, p = 0,01, sin corregir por hacer
-7 comparaciones).
-Una explicación posible es que cada modelo del directo aprende solo con los ejemplos de su paso, y a
-7 días vista la relación con los retardos es más débil y más difícil de aprender con pocos datos.
+El recursivo no acumula más error que el directo, sino al revés: a partir de $t+3$ se equivoca menos.
+La diferencia es significativa en $t+6$ y $t+7$ (Diebold-Mariano, p = 0,01), pero deja de serlo con la
+corrección de Holm (p = 0,07 y 0,08).
+Al diferenciar la serie, el directo también acumula error: cada modelo predice el cambio de su día, y
+skforecast suma los cambios hasta llegar a $t+7$. Por eso pierde aquí su ventaja.
 
 \begin{figure}[H]
 \centering
@@ -693,7 +698,8 @@ el número de hojas.
 Al pasar de 3 a 63 hojas, el error de entrenamiento cae de 259 a 0~MW (el modelo memoriza los
 datos), y el de validación, que es el mínimo con 5 hojas (508~MW), sube despacio hasta 542~MW.
 Es decir, hay sobreajuste, por eso el ajuste elige árboles pequeños, pero el error de validación
-apenas se mueve, así que el sobreajuste que queda casi no perjudica a las predicciones.
+apenas se mueve, así que el sobreajuste que queda casi no perjudica a las predicciones a un día vista,
+que es lo que mide esta curva.
 
 \begin{table}[H]
 \caption{LightGBM: MAE (MW) en entrenamiento y en validación a 1 y a 7 días vista. El recursivo solo
@@ -726,8 +732,8 @@ El precio y la generación apenas aportan, lo que confirma que no ayudan.
 \subsubsection{Modelo elegido}
 De los tres, se elige el \textbf{LightGBM recursivo} (860~MW, MASE de 0,68): es el de menor error,
 el que mejor aguanta a varios días vista y un único modelo en lugar de siete.
-Su punto débil es el sobreajuste (se equivoca 4,2 veces más en validación que en entrenamiento),
-aunque la curva de validación muestra que apenas le resta precisión.
+Su punto débil es el sobreajuste (a un día vista, el error de validación es 4,2 veces el de
+entrenamiento), aunque la curva de validación muestra que a esa distancia apenas le resta precisión.
 
 \subsection{SVR}\label{sec:res_svr}
 La Tabla~\ref{tab:svr_evolucion} resume cómo baja el error del SVR con cada decisión.
@@ -899,9 +905,11 @@ es el mejor en los 7 pasos del horizonte, de 477~MW a un día vista a 1.067~MW a
 \textit{Generalización.}
 De 2022 a 2023, el error del SVR sube un 3~\%, lo mismo que el del naïve estacional (4~\%): 2023 es
 algo más difícil para todos, pero el SVR no pierde nada propio.
-Ridge empeora un 10~\% y LightGBM un 16~\%, lo que encaja con su sobreajuste en validación (4,2).
-LightGBM es además el que más se degrada con el horizonte: a 7 días (1.455~MW) ya es peor que el naïve
-estacional (1.368~MW).
+Ridge empeora un 10~\% y LightGBM, un 16~\%.
+El sobreajuste de LightGBM (4,2) no lo explica, porque se mide a un día vista y a esa distancia solo
+empeora un 4~\% (de 508 a 527~MW).
+Empeora sobre todo a varios días vista, un 25~\% a siete (de 1.165 a 1.455~MW, ya peor que los 1.368~MW
+del naïve estacional), lo que encaja con que va sumando los cambios que predice.
 
 \begin{figure}[H]
 \centering
@@ -915,6 +923,8 @@ discontinua), con un origen cada día.}
 En el test, algunas diferencias sí lo son (Diebold-Mariano): el SVR gana al naïve estacional y a LightGBM
 en los 7 pasos (p entre 0,004 y 0,021 frente a LightGBM) y a Ridge en los 3 primeros días (p $\leq$ 0,02);
 desde el cuarto, el SVR y Ridge no se distinguen.
+Con la corrección de Holm, la ventaja sobre LightGBM solo se mantiene de $t+5$ a $t+7$, y sobre Ridge,
+en los dos primeros días.
 
 \textit{Dónde falla.}
 Los festivos son el punto débil de todos los modelos: el SVR se equivoca 1.509~MW en festivo frente a
@@ -967,11 +977,12 @@ frente a 1.863~MW) y en los lunes (964 frente a 1.098~MW), mientras que de miér
 mucho más cerca (por ejemplo, 813 frente a 843~MW el viernes).
 También tiene menos sesgo ($-161$ frente a $-313$~MW), en parte porque usa dos semanas de retardos.
 \item \textbf{Frente a LightGBM, generaliza mejor.}
-El SVR apenas sobreajusta (1,3) y su error solo sube un 3~\% de 2022 a 2023, lo mismo que el del naïve
-estacional, mientras que LightGBM, que casi memoriza el entrenamiento (4,2), empeora un 16~\%.
-Además, LightGBM necesita la diferenciación para seguir el nivel de la demanda, y al ir sumando
-cambios predichos el error se acumula con el horizonte: a 7 días vista se equivoca 1.455~MW, frente a
-1.067~MW del SVR.
+El error del SVR solo sube un 3~\% de 2022 a 2023, lo mismo que el del naïve estacional, y el de
+LightGBM, un 16~\%.
+La diferencia no viene del sobreajuste a un día vista, porque a esa distancia LightGBM solo empeora un
+4~\%, sino de los días más lejanos.
+LightGBM usa la diferenciación, que es lo que más le baja el error, y al ir sumando cambios predichos
+el error se acumula con el horizonte: a 7 días vista se equivoca 1.455~MW, frente a 1.067~MW del SVR.
 Es el mismo efecto que se vio al diferenciar Ridge y el SVR (Secciones~\ref{sec:res_ridge}
 y~\ref{sec:res_svr}).
 El SVR no la necesita (sin diferenciar se equivoca 826~MW, y diferenciado, 1.044~MW): con un kernel tan
@@ -1010,19 +1021,20 @@ estable entre bloques en validación, pero sobreajusta (4,2) y empeora un 16~\% 
 \textbf{Ridge} es la alternativa si se prima entender el modelo: casi igual de preciso en validación, el
 más rápido y el único cuyos coeficientes se leen directamente (por ejemplo, el lunes suma y el festivo
 resta).
-\textbf{LightGBM} era el más estable entre semanas y el de menor sesgo en validación, pero su gran
-diferencia entre entrenamiento y validación anticipaba que podía empeorar fuera de 2022, y el test lo
-confirma.
+\textbf{LightGBM} era el más estable entre semanas y el de menor sesgo en validación, pero es el que más
+sobreajusta y el que más empeora en el test, sobre todo a varios días vista.
 \textbf{El SVR} es el menos interpretable, pero el que mejor equilibra error, coste y robustez.
 
 \subsection{Lo que se ha aprendido}
 Del trabajo con LightGBM se obtienen varias conclusiones generales:
 \begin{itemize}
-\item El calendario, y sobre todo el día de la semana, explica la mayor parte de la demanda. Afinar
-los hiperparámetros mejora mucho menos que elegir bien las variables.
-\item Un árbol solo predice valores parecidos a los que vio al entrenar. Como la demanda de 2022 es
-más baja que la de 2021, LightGBM no podía seguirla. Al predecir el cambio respecto al día anterior
-(la diferenciación), en lugar de la demanda, este problema desaparece.
+\item El calendario, y sobre todo el día de la semana, es lo que más usa LightGBM para predecir (el día
+de la semana es entre el 77 y el 86~\% de la ganancia). Ajustar los hiperparámetros apenas mejora el
+directo (11~MW menos), pero en el recursivo sí cuenta: baja el error 119~MW, frente a los 165~MW que
+bajan el calendario y el festivo.
+\item Un árbol solo predice valores parecidos a los que vio al entrenar. Al predecir el cambio respecto
+al día anterior (la diferenciación), en lugar de la demanda, parte del último valor real y el error por
+defecto baja de 1.402 a 1.144~MW.
 \item Tener una variable no basta: el modelo tiene que poder usarla. Por defecto, cada hoja necesita al
 menos 20 días, y en el entrenamiento solo hay 17 festivos, así que el árbol no podía separarlos del
 resto. Al permitir hojas de 5 días, el festivo empieza a reducir el error.
@@ -1038,8 +1050,8 @@ la semana tiene que ir en \textit{one-hot}, y para el mes no sirven el seno y el
 dibujan una onda al año, cuando la demanda tiene dos máximos (enero y julio).
 \item Si las variables están bien elegidas, la penalización apenas importa: \texttt{alpha} cambia el
 error muy poco entre 0,01 y 10, y solo a partir de 100 aplana el modelo.
-\item La diferenciación no es buena para todos los modelos: a LightGBM le permite seguir la bajada de la
-demanda, pero en Ridge, y también en el SVR, quita el sesgo a cambio de más error, porque cada error
+\item La diferenciación no es buena para todos los modelos: a LightGBM le baja el error, pero en Ridge,
+y también en el SVR, quita el sesgo a cambio de más error, porque cada error
 predicho se arrastra al día siguiente.
 \item Un modelo lineal se puede leer directamente: el retardo de un día y el día de la semana son lo que
 más pesa, y el retardo de 7 días casi no aporta porque el ciclo semanal ya lo recoge el calendario.
@@ -1066,8 +1078,9 @@ De la comparación entre los tres modelos:
 \item Con 52 semanas de validación, diferencias de unas decenas de MW entre modelos no son
 significativas: hace falta compararlos semana a semana (Wilcoxon) y decidir también por la complejidad,
 el sesgo y la robustez.
-\item El sobreajuste en validación avisa de cómo generaliza un modelo: LightGBM, el que más sobreajustaba,
-es el que más empeora en el test.
+\item Medir el sobreajuste a un día vista no basta para saber cómo generaliza un modelo: a esa distancia,
+LightGBM, el que más sobreajustaba (4,2), apenas empeora en el test (de 508 a 527~MW), pero a siete días
+pasa de 1.165 a 1.455~MW.
 \item La selección automática de variables no siempre ayuda: en Ridge y en el SVR quitaba los meses y
 empeoraba, así que lo seleccionado hay que comprobarlo con el \textit{backtesting}.
 \item El pasado del precio y de la generación no aporta en ninguno de los tres modelos: lo que explica la
@@ -1079,7 +1092,8 @@ demanda es su propio pasado y el calendario.
 \item Solo hay tres años de datos: no se pueden usar retardos de un año, y con 52 bloques de
 validación muchas diferencias entre modelos no son significativas.
 \item Los festivos son los días peor predichos, y solo se tienen en cuenta los nacionales: los datos no
-dicen de qué comunidad es la demanda.
+dicen de qué comunidad es la demanda. La lista tampoco incluye los nacionales que caen en domingo, como
+el 25 de diciembre de 2022, el día de menor demanda de 2021 y 2022.
 \item La validación se ha usado para elegir variables e hiperparámetros, así que su error es algo
 optimista; la estimación sin sesgo es la del test.
 \item No se usan datos meteorológicos, como la temperatura, porque no están en el dataset.
@@ -1091,12 +1105,14 @@ incertidumbre.
 
 \subsection{Posibles mejoras y trabajo futuro}
 \begin{itemize}
-\item Añadir la temperatura prevista para los 7 días, que se conoce de antemano igual que el
-calendario.
+\item Añadir la temperatura prevista para los 7 días, que está disponible al predecir, aunque con un
+error que crece con los días. Para entrenar harían falta las previsiones de cada día, no la temperatura
+medida.
 \item Marcar también los días alrededor de los festivos (puentes y vísperas) y los periodos de
 vacaciones, como Navidad o agosto.
-\item Combinar los modelos de distintas familias, si se equivocan en días distintos (por ejemplo,
-Ridge tiende a pasarse y LightGBM apenas tiene sesgo).
+\item Combinar los modelos de distintas familias, si se equivocan en días distintos: en el test, por
+ejemplo, Ridge y el SVR tienden a pasarse y LightGBM a quedarse corto, así que parte del error podría
+compensarse. Habría que comprobarlo con datos nuevos, porque el test ya se ha usado.
 \end{itemize}
 
 \bibliographystyle{IEEEtran}

@@ -132,7 +132,7 @@ def backtesting_modelo(forecaster, datos, cv, **kwargs):
 
 def evaluar_validacion(candidatos, datos_train, cv=None, **kwargs):
     """Evalúa todos los modelos con el mismo procedimiento; devuelve la tabla de medidas y las predicciones."""
-    # pendiente: exógenas distintas para cada modelo; con exog=… todos reciben las mismas y los baselines las ignoran
+    # exog es común a todos los candidatos (los baselines la ignoran): si cada modelo lleva las suyas, una llamada por modelo
     cv = cv or crear_cv()
     y_train = datos_train[cte.objetivo] if isinstance(datos_train, pd.DataFrame) else datos_train
     resultados_cv, predicciones = {}, {}
@@ -330,7 +330,10 @@ def diebold_mariano_por_paso(pred_a, pred_b):
 
 # 10. Error por tipo de día
 def festivos(anios):
-    """Festivos nacionales de España; no incluye los autonómicos ni los locales (limitación a tener en cuenta)."""
+    """Festivos nacionales de España.
+
+    Limitación: no incluye los autonómicos, los locales ni los nacionales que caen en domingo (holidays los omite).
+    """
     return pd.to_datetime(list(holidays.Spain(years=anios).keys()))
 
 

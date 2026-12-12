@@ -12,7 +12,7 @@ inicio_test = "2023-01-01"       # primer día del conjunto de test: todo 2023
 inicio_validacion = "2022-01-01" # primer día que se predice en el backtesting: el primer entrenamiento es 2021
 
 # Esquema de evaluación común (lo usan las funciones de src/utils/evaluacion.py)
-periodo_estacional = 7           # m del naïve estacional y del MASE: ciclo semanal (a confirmar con el EDA)
+periodo_estacional = 7           # m del naïve estacional y del MASE: ciclo semanal (confirmado con la ACF en eda.ipynb)
 refit = True                     # el backtesting reentrena el modelo en cada fold, solo con datos anteriores al fold
 ventana_fija = False             # False: ventana expansiva (cada fold entrena con toda la historia anterior)
 refit_por_paso = 7               # error por paso (un origen por día): se reentrena cada 7 orígenes para abaratarlo

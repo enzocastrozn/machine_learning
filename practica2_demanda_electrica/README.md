@@ -28,18 +28,27 @@ La evolución del planteamiento, las decisiones del grupo (con su motivo) y las 
 practica2_demanda_electrica/
 ├── data/
 │   ├── ree_horario.csv                  # Demanda y precios, una fila por hora
-│   └── ree_generacion_diaria.csv        # Generación por tecnología, una fila por día
+│   ├── ree_generacion_diaria.csv        # Generación por tecnología, una fila por día
+│   └── *_preprocesado.csv               # Tablas diarias que exportó el EDA; los modelos no las usan
 ├── docs/
 │   ├── enunciado/                       # PDF oficial y transcripciones en Markdown
 │   ├── figuras/                         # Figuras de la memoria
 │   ├── ia/                              # Registros individuales de uso de IA
-│   └── evolucion_planteamiento.md       # Decisiones de diseño y avances
+│   ├── evolucion_planteamiento.md       # Decisiones de diseño y avances
+│   ├── memoria.tex                      # Memoria en LaTeX
+│   ├── memoria.pdf                      # Memoria compilada
+│   └── referencias.bib                  # Bibliografía de la memoria
 ├── resultados/                          # Resultados de validación de cada modelo
 ├── scripts/
 │   └── registrar_prompt_ia.py           # Guarda los prompts en el registro de IA
 ├── src/
+│   ├── calidad_datos.ipynb              # Problemas de los datos, relleno de la demanda y tabla diaria común
+│   ├── eda.ipynb                        # Análisis exploratorio de la serie, con 2021 y 2022
 │   ├── evaluacion.ipynb                 # Presenta y prueba la evaluación común con los modelos de referencia
+│   ├── ridge.ipynb                      # Ridge: variables, selección, ajuste, multivariante, sobreajuste e interpretación
 │   ├── modelos_rodrigo.ipynb            # LightGBM: variables, selección, ajuste, multivariante, sobreajuste y resultados
+│   ├── svr.ipynb                        # SVR: variables, selección, ajuste, multivariante, sobreajuste y resultados
+│   ├── comparacion_modelos.ipynb        # Comparación de los tres modelos, elección del final y evaluación en test
 │   └── utils/
 │       ├── constantes.py                # Semilla, horizonte, zona horaria, cortes, esquema de evaluación y rutas
 │       ├── evaluacion.py                # Evaluación común: backtesting, métricas, baselines, sobreajuste, tests e intervalos
@@ -93,7 +102,15 @@ jupyter lab
 
 ### Ejecutar los notebooks
 
-Los notebooks están en `src/` y se ejecutan con el kernel `.venv` de esta carpeta. El orden se añadirá cuando estén creados.
+Los notebooks están en `src/` y se ejecutan con el kernel `.venv` de esta carpeta, en este orden:
+
+1. `calidad_datos.ipynb`: problemas de los datos y relleno de la demanda real.
+2. `eda.ipynb`: análisis exploratorio de 2021 y 2022.
+3. `evaluacion.ipynb`: evaluación común y modelos de referencia.
+4. `ridge.ipynb`, `modelos_rodrigo.ipynb` (LightGBM) y `svr.ipynb`, en cualquier orden.
+5. `comparacion_modelos.ipynb`: comparación de los tres modelos y evaluación final en el test (2023).
+
+Los pasos 3 y 4 guardan sus resultados en `resultados/`, y el 5 los lee de ahí. Esos ficheros ya están en el repositorio, así que cada notebook se puede ejecutar por separado. El más lento es `modelos_rodrigo.ipynb`: sus búsquedas de hiperparámetros tardan más de hora y media.
 
 ## Guía para el equipo
 

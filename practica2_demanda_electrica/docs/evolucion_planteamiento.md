@@ -70,23 +70,71 @@ El análisis está en `src/ridge.ipynb`, con el *backtesting* común (52 folds d
 El análisis está en `src/modelos_rodrigo.ipynb`, con el *backtesting* común (52 folds de 7 días sobre 2022). El día de la semana y el mes los calcula skforecast a partir del índice (`CalendarFeatures`, como números, que les bastan a los árboles), y el festivo entra como exógena con la lista común (`evaluacion.festivos()`).
 
 - **Modelo elegido:** LightGBM recursivo con `differentiation=1`, 14 retardos, calendario y festivo, 600 árboles, 5 hojas, tasa de aprendizaje 0,1 y 2 días por hoja como mínimo. En validación da un MAE de 860,1 MW, un MAPE del 3,0 % y un MASE de 0,68: un 36 % menos de error que el naïve estacional (1.334 MW). El directo ajustado se queda en 919 MW y el multivariante en 976 MW. Los tres mejoran al naïve estacional de forma significativa (p de Holm < 0,01), pero entre ellos no hay diferencias significativas (p de Holm entre 0,32 y 0,66).
-- **Diferenciación:** es lo que más mejora. Un árbol no puede predecir valores fuera del rango que vio al entrenar. Sin diferenciar, el recursivo por defecto (1.402 MW) no llega al naïve estacional, y con `differentiation=1`, que modela el cambio respecto al día anterior, baja a 1.144 MW (el directo, a 1.103 MW).
+- **Diferenciación:** es lo que más mejora. Sin diferenciar, el recursivo por defecto (1.402 MW) no llega al naïve estacional, y con `differentiation=1`, que modela el cambio respecto al día anterior, baja a 1.144 MW (el directo, a 1.103 MW). El motivo habitual (un árbol no puede predecir valores fuera del rango que vio al entrenar) aquí casi no influye: solo 3 de los 364 días de 2022 quedan fuera, y el sesgo del recursivo sin diferenciar es de −33 MW. Lo que más mejora es la forma de la semana, porque el modelo parte del último valor real y solo aprende el cambio de cada día: sin contar el error medio de cada semana, el recursivo baja de 998 a 771 MW.
 - **Grupos de variables:** el calendario es el que más aporta (el directo baja de 1.126 a 1.032 MW y el recursivo de 1.178 a 1.037 MW). El precio y la generación total desplazados 7 días (`shift(7)`) empeoran los dos: con una semana de retraso dicen poco del día que se predice.
 - **Festivo y `min_child_samples`:** con 20 días por hoja (el valor por defecto), el festivo no cambia nada, porque en el train solo hay 17 festivos y ninguna hoja puede aislarlos. Con 5 días por hoja, el MAE del directo baja de 990 a 930 MW y el error en los festivos, de 3.265 a 1.910 MW. Por eso la rejilla prueba valores pequeños.
 - **Medias móviles:** con la serie diferenciada, la media de 7 días es la de los cambios, es decir, la suma de los 7 retardos entre 7, y no aporta nada nuevo. Empeoran los dos modelos (el recursivo de 979 a 1.000 MW y el directo de 930 a 944 MW).
-- **Selección automática** (`select_features` con `RFECV`): en el recursivo no elimina ninguna variable. En el directo solo quita el festivo, porque solo mira el paso 1, y el MAE empeora de 997 a 1.060 MW. Se rechaza.
+- **Selección automática** (`select_features` con `RFECV`): en el recursivo no elimina ninguna variable. En el directo solo quita el festivo, y el MAE empeora de 997 a 1.060 MW. Se rechaza.
 - **Ajuste:** retardos (7, 14 y 28) e hiperparámetros a la vez, con el mismo *backtesting*. La complejidad se controla con `num_leaves` y no con `max_depth`, porque LightGBM hace crecer el árbol por la hoja que más reduce el error. `min_child_samples` es el que más influye. Casi todos los mejores valores quedaban en un borde de la rejilla, así que se amplió en esa dirección: el recursivo bajó de 896 a 860 MW y el directo no mejoró.
 - **Búsqueda bayesiana** (40 combinaciones con optuna, en el directo): no mejora la rejilla (925 frente a 919 MW) y llega a una combinación muy distinta con casi el mismo error. Afinar más los hiperparámetros no es lo que va a bajar el error.
 - **Multivariante** (`ForecasterDirectMultiVariate` con el precio y la generación total, 2 retardos de cada una): no mejora al directo univariante (976 frente a 919 MW). Elige 20 días por hoja, así que no puede usar el festivo, y en los festivos se equivoca casi como el naïve estacional.
-- **Error por paso:** en el recursivo, el MASE crece de 0,40 a t+1 a 0,92 a t+7. La estrategia recursiva no acumula más error que la directa: a partir de t+3 se equivoca menos, y la diferencia es significativa a t+6 y t+7 (Diebold-Mariano, p = 0,01, sin corregir por las 7 comparaciones).
+- **Error por paso:** en el recursivo, el MASE crece de 0,40 a t+1 a 0,92 a t+7. La estrategia recursiva no acumula más error que la directa: a partir de t+3 se equivoca menos. La diferencia es significativa a t+6 y t+7 (Diebold-Mariano, p = 0,01), pero deja de serlo con la corrección de Holm (p = 0,07 y 0,08). Con la serie diferenciada, el directo también acumula error: cada modelo predice el cambio de su día, y skforecast suma los cambios.
 - **Sobreajuste:** el error de train es mucho menor que el de validación (en el recursivo, 121 frente a 508 MW a un día vista), pero en la curva de validación el error de validación cambia poco (508–542 MW), así que el sobreajuste apenas lo perjudica.
 - **Importancia de las variables** (por ganancia): el día de la semana es el 77–86 % de la ganancia de cada modelo. Después vienen los retardos más recientes y el festivo.
 - **Tipo de día:** los festivos siguen siendo los días peor predichos (1.605 MW en el recursivo, frente a 843 MW del resto). El error por día de la semana se mide con un origen por día, porque los folds semanales empiezan en sábado y cada día caería siempre en el mismo paso: con ellos parecía que el viernes era el peor día y que el fin de semana tenía la mitad de error, pero era porque el sábado siempre era t+1 y el viernes t+7. Con un origen por día, el lunes es el peor en los tres modelos (1.035–1.230 MW), y entre los demás días hay menos diferencia.
 
+## 8. Modelo SVR (10 de diciembre)
+
+El análisis está en `src/svr.ipynb`, con el *backtesting* común (52 folds de 7 días sobre 2022). Usa el kernel RBF, que compara días por su distancia, así que el escalado es obligatorio: la serie y las exógenas se escalan con `StandardScaler` dentro del forecaster. El calendario va en columnas 0/1 (`one_hot=True`), porque con números el domingo quedaría lejos del lunes solo por cómo se numeran los días.
+
+- **Modelo elegido:** SVR recursivo, dos semanas de retardos (14), calendario completo, `C` = 100, `epsilon` = 0,1 y `gamma` = 0,001. En validación da un MAE de 826,0 MW, un MAPE del 3,0 % y un MASE de 0,66: un 38 % menos de error que el naïve estacional (1.334 MW).
+- **Grupos de variables:** solo con retardos, el recursivo apenas mejora al naïve estacional (1.269 MW). Con el calendario baja a 945 MW y lo mejora de forma significativa (p de Holm = 0,001).
+- **Estrategia:** recursiva. Con calendario, la directa no se distingue (957 MW, p = 0,50) y son siete modelos en vez de uno.
+- **Multivariante** (`ForecasterDirectMultiVariate` con el precio y la generación total, un retardo cada una, sin ajustar): 1.022 MW, peor que el directo con las mismas opciones (p de Holm = 0,01).
+- **Selección automática** (`select_features` con `SequentialFeatureSelector`, sobre 2021): se queda con los retardos 1, 3, 7 y 8 y, del calendario, solo con el lunes, el sábado y el domingo. Con ese calendario, el mejor MAE es de 956 MW, frente a 826 MW con el completo. Se rechaza.
+- **Ajuste:** retardos, `C`, `epsilon` y `gamma` a la vez, con el mismo *backtesting*. Los primeros mejores valores de `C` y `gamma` quedaban en el borde de la rejilla, así que se amplió hasta que quedaron dentro.
+- **Retardos:** 14 era el máximo de la rejilla, así que se probaron también 21, que no mejoran (841 MW). Frente a 7 (852 MW), la ventaja de 14 no es significativa (p de Holm = 1,0). Se eligen por tener el menor error en los 7 pasos y menos sesgo (ME de −206 MW, frente a −352).
+- **Sobreajuste:** poco. A un día vista, el error de validación (486 MW) es 1,3 veces el de train (378 MW). En la curva de validación, el mínimo está en `C` = 100; con 1.000, el error de train sigue bajando y el de validación sube.
+- **Error por paso:** crece de 486 MW a un día vista a 1.023 MW a siete días. El mayor salto es de t+1 a t+2, el primer paso que usa una predicción como entrada.
+- **Sesgo:** predice de más, como Ridge. `differentiation=1` lo reduce (ME de 93 MW), pero sube el error a 1.044 MW.
+
+## 9. Comparación final y test (10 de diciembre)
+
+El análisis está en `src/comparacion_modelos.ipynb`, que lee los CSV de `resultados/`.
+
+**Elección del modelo, solo con la validación:**
+
+| Modelo | MAE (MW) | MASE | ME (MW) | Desviación del MAE entre folds (MW) | MAE a t+7 (MW) | Validación / train a t+1 |
+|---|---|---|---|---|---|---|
+| **SVR** | **826** | **0,66** | −206 | 648 | **1.023** | 1,3 |
+| Ridge | 858 | 0,68 | −336 | 720 | 1.044 | **1,1** |
+| LightGBM recursivo | 860 | 0,68 | **−34** | **585** | 1.165 | 4,2 |
+| Naïve estacional | 1.334 | 1,06 | −27 | 929 | 1.329 | – |
+
+- **Los tres mejoran al naïve estacional** de forma significativa (Wilcoxon por folds, p de Holm ≤ 0,0001), pero **entre ellos no se distinguen** (p de Holm = 1,0 en las tres parejas).
+- **Modelo final: el SVR.** Como el error no basta para decidir, se elige por ser el mejor en las métricas principales (MAE, RMSE, MAPE y MASE) y el mejor a 1 y a 7 días vista, con un sesgo moderado, poco sobreajuste y un coste bajo, sin ser el más complejo. Ridge es la alternativa si se prima la interpretabilidad.
+- **La elección se cerró antes de ver el test.** Al test van también Ridge y LightGBM, para comprobar si el empate se mantiene, no para cambiar de modelo.
+
+**Test (2023), una sola vez:** un origen por día y reentrenamiento cada 7. El error de validación de esta tabla usa el mismo esquema, así que no coincide con el de los folds semanales de la anterior.
+
+| Modelo | MAE validación (MW) | MAE test (MW) | Test / validación | MAPE (%) | MASE | ME (MW) |
+|---|---|---|---|---|---|---|
+| **SVR** | 839 | **866** | **1,03** | **3,15** | **0,69** | −161 |
+| Ridge | 850 | 936 | 1,10 | 3,41 | 0,74 | −313 |
+| LightGBM recursivo | 922 | 1.068 | 1,16 | 3,80 | 0,85 | 195 |
+| Naïve estacional | 1.326 | 1.376 | 1,04 | 4,94 | 1,09 | 41 |
+
+- **El SVR se confirma:** es el mejor en los 7 pasos, con un 37 % menos de error que el naïve estacional, y solo empeora un 3 % respecto a la validación.
+- **Diferencias por paso** (Diebold-Mariano): sin corregir, el SVR gana al naïve estacional y a LightGBM en los 7 pasos, y a Ridge en los 3 primeros. Con la corrección de Holm se mantiene la ventaja sobre el naïve estacional en todos, sobre LightGBM de t+5 a t+7 y sobre Ridge en t+1 y t+2.
+- **LightGBM es el que más empeora,** sobre todo a varios días vista: un 4 % a t+1 (de 508 a 527 MW) y un 25 % a t+7 (de 1.165 a 1.455 MW). Su sobreajuste (4,2) no lo explica, porque se mide a un día vista. Encaja con que, al estar diferenciado, va sumando los cambios que predice.
+- **Dónde falla el SVR:** en los festivos se equivoca 1.509 MW, frente a 849 MW el resto de días. Entre semana, el peor día es el lunes (964 MW).
+
 ## Decisiones pendientes
 
-- Confirmar con el EDA que el ciclo estacional es de 7 días (`periodo_estacional` en `constantes.py`, que usan el naïve estacional y el MASE).
-- Cómo se incluyen los modelos multivariantes, que son obligatorios según se aclaró en clase. Propuesta: cada miembro añade la versión multivariante de su modelo (`ForecasterDirectMultiVariate`, solo estrategia directa) y se compara con el mejor univariante, con 1 o 2 retardos de las otras series.
+No queda ninguna. Las dos últimas se cerraron así:
+
+- **Ciclo estacional:** es de 7 días. El EDA (`src/eda.ipynb`) lo confirma: la ACF tiene picos en los múltiplos de 7. Es el `periodo_estacional` de `constantes.py`, que usan el naïve estacional y el MASE.
+- **Modelos multivariantes,** obligatorios según se aclaró en clase: cada miembro incluye la versión multivariante de su modelo (`ForecasterDirectMultiVariate`, solo estrategia directa), con 1 retardo de las otras series en Ridge y en el SVR y con 2 en LightGBM. En los tres casos da más error que el univariante elegido (953, 1.022 y 976 MW, frente a 858, 826 y 860 MW).
 
 ## Opciones consideradas y descartadas
 
@@ -124,7 +172,7 @@ El análisis está en `src/modelos_rodrigo.ipynb`, con el *backtesting* común (
 | `alpha` de 100 o más | No | Penaliza tanto que el modelo se queda corto: el error de train y el de validación suben juntos | Sección 6 |
 | Ridge con `differentiation=1` | No | Quita el sesgo, pero el error sube a 1.087 MW, sobre todo a varios días vista (1.354 MW a t+7) | Sección 6 |
 | Ridge con media móvil de 7 días | No | Da lo mismo (858 MW): para un modelo lineal, es una combinación de los 7 retardos que ya tiene | Sección 6 |
-| LightGBM sin diferenciar | No | Un árbol no extrapola: el recursivo por defecto (1.402 MW) no llega al naïve estacional | Sección 7 |
+| LightGBM sin diferenciar | No | Acierta peor la forma de la semana: el recursivo por defecto (1.402 MW) no llega al naïve estacional | Sección 7 |
 | Precio y generación desplazados 7 días en los univariantes de LightGBM | No | Empeoran el recursivo y el directo: con una semana de retraso dicen poco del día que se predice | Sección 7 |
 | `min_child_samples` = 20 (por defecto) en LightGBM | No | Con 17 festivos en el train, ninguna hoja puede aislarlos y el festivo no aporta nada | Sección 7 |
 | LightGBM con medias móviles de 7 y 28 días | No | Con la serie diferenciada repiten la información de los retardos y empeoran los dos modelos | Sección 7 |
@@ -133,3 +181,14 @@ El análisis está en `src/modelos_rodrigo.ipynb`, con el *backtesting* común (
 | Combinación de la búsqueda bayesiana | No | No mejora la rejilla (925 frente a 919 MW en el directo) | Sección 7 |
 | LightGBM multivariante con precio y generación | No | No mejora al directo univariante (976 frente a 919 MW) y no puede usar el festivo | Sección 7 |
 | LightGBM directo | No | No se distingue del recursivo (p de Holm = 0,32), tiene más error y son siete modelos en vez de uno | Sección 7 |
+| SVR sin escalar | No | El kernel mide distancias: los retardos (unos 28.000 MW) taparían al calendario (0 o 1) | Sección 8 |
+| Kernel lineal o polinómico en el SVR | No | El lineal ya lo cubre Ridge; el polinómico tiene más hiperparámetros y extrapola peor. No se han probado | Sección 8 |
+| SVR solo con retardos | No | El recursivo apenas mejora al naïve estacional (1.269 MW): el calendario es lo que marca la diferencia | Sección 8 |
+| SVR directo | No | Con calendario no se distingue del recursivo (p = 0,50) y son siete modelos en vez de uno | Sección 8 |
+| SVR multivariante con precio y generación | No | Empeora al directo con calendario (1.022 frente a 957 MW, p de Holm = 0,01) | Sección 8 |
+| Calendario seleccionado con `SequentialFeatureSelector` | No | Quita los meses y el festivo y empeora el *backtesting* (956 frente a 826 MW) | Sección 8 |
+| SVR con 7, 21 o los retardos seleccionados | No | Dan más error que 14 (852, 841 y 845 MW, frente a 826 MW), aunque la diferencia de 7 y 21 con 14 no es significativa | Sección 8 |
+| SVR con `differentiation=1` | No | Reduce el sesgo, pero el error sube a 1.044 MW, sobre todo a varios días vista (1.285 MW a t+7) | Sección 8 |
+| SVR con media móvil de 7 días | No | Da lo mismo (826 MW): con dos semanas de retardos ya recoge el nivel de la última semana | Sección 8 |
+| Ridge como modelo final | No | Mayor sesgo (−336 MW) y algo más de error en validación, aunque sin diferencia significativa; es la alternativa si se prima la interpretabilidad | Sección 9 |
+| LightGBM como modelo final | No | Es el más complejo, el que más sobreajusta (4,2) y el peor de los tres a 7 días vista, aunque tiene el menor sesgo | Sección 9 |

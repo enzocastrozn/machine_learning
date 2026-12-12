@@ -6,7 +6,7 @@ Cómo funciona este registro: [GUIA_REGISTRO_IA.md](GUIA_REGISTRO_IA.md).
 
 | Herramienta | Modelo | Entorno |
 |---|---|---|
-| | | |
+| Claude Code | Claude Opus 5.5 (claude-opus-5-5) | Extensión de VS Code en Windows 11 |
 
 ## Prompts
 
@@ -406,6 +406,280 @@ Sirven para tu análisis crítico del registro:
 
 - **`TimeSeriesSplit` en el `RFECV`.** Te lo recomendé, pero hiciste bien en usar `KFold(shuffle=True)`. `select_features` submuestrea las filas al azar, y la propia documentación de skforecast recomienda `KFold` y avisa si se usa `TimeSeriesSplit`.
 - **Error por tipo de día con las predicciones de `crear_cv`.** Para el día de la semana estaba mal: los folds empiezan en sábado y mezclan el día con el paso. Lo detectaste tú.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-12 09:28:05 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+puedes revisar esto que em comentó Pablo? 
+
+Para revisar
+
+    @Rodri17013, he tocado dos cosas tuyas:
+        he ampliado la descripción de Diebold-Mariano en Métodos, porque también se usa en el test;
+        he añadido dos columnas a la tabla de la comparación.
+
+    Y una propuesta para tu punto de «Posibles mejoras»: dice que LightGBM apenas tiene sesgo, pero en el test predice de menos (+195 MW). Quizá: «Ridge y el SVR tienden a pasarse y LightGBM, en el test, a quedarse corto».
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+*Escrito para: el profesorado (las frases de la memoria) y Pablo (el mensaje del final).*
+
+Pablo tiene razón en lo del sesgo, y sus dos cambios son correctos. Solo corregiría un matiz en la frase de Diebold-Mariano. No he tocado la memoria.
+
+## 1. Diebold-Mariano en Métodos: bien, con un matiz
+
+La explicación es correcta: en el test hay un origen cada día, así que no hay bloques semanales para el Wilcoxon. El problema es decir que solo los p-valores «cercanos a 0,05» se toman con cautela. He aplicado Holm a los 7 pasos de cada pareja, y los que rondan 0,02 tampoco aguantan:
+
+| SVR en el test frente a | Sin corregir (memoria) | Con Holm |
+|---|---|---|
+| Naïve estacional | gana en los 7 pasos | gana en los 7 pasos |
+| LightGBM | gana en los 7 pasos | solo de t+5 a t+7 (en el resto, p = 0,06) |
+| Ridge | gana de t+1 a t+3 | solo en t+1 y t+2 |
+
+También te afecta a ti: la ventaja de tu recursivo sobre el directo en t+6 y t+7 pasa de p = 0,01 a 0,07. Ahí ya avisas de que está sin corregir, así que no hace falta cambiarlo.
+
+Cambiaría el final de la frase de Métodos:
+
+```latex
+Sus p-valores no se corrigen por hacer 7 comparaciones (una por paso), así que los que están entre 0,01
+y 0,05 se toman con cautela.
+```
+
+Y añadiría esto en «Diferencias significativas»:
+
+```latex
+Con la corrección de Holm, la ventaja sobre LightGBM solo se mantiene de $t+5$ a $t+7$, y sobre Ridge,
+en los dos primeros días.
+```
+
+## 2. Las dos columnas de la tabla: bien
+
+Los valores de t+7 y de val./train coinciden con los CSV y con los tres notebooks. El pie explica que t+7 usa un origen cada día, y la tabla cabe bien en el PDF.
+
+## 3. «Posibles mejoras»: acepta el cambio
+
+«LightGBM apenas tiene sesgo» solo vale para validación. El cambio de signo es real y no se debe a la forma de medirlo: con un origen cada día, su ME es de −2 MW en 2022 y de +195 MW en 2023. Además, refuerza tu argumento, porque los sesgos de signo contrario se compensan en parte al combinar modelos. Yo lo dejaría así:
+
+```latex
+\item Combinar los modelos de distintas familias, si se equivocan en días distintos: en el test, por
+ejemplo, Ridge y el SVR tienden a pasarse y LightGBM a quedarse corto, así que parte del error podría
+compensarse. Habría que comprobarlo con datos nuevos, porque el test ya se ha usado.
+```
+
+**Ojo con la extensión:** el PDF ya tiene 15 páginas, el máximo. Al recompilar, comprueba que no pase a 16.
+
+## Respuesta para Pablo
+
+> Revisado, gracias. Las dos columnas están bien y acepto lo del sesgo de LightGBM. En Diebold-Mariano cambiaría «los cercanos a 0,05» por «los que están entre 0,01 y 0,05»: con Holm, el SVR solo gana a LightGBM de t+5 a t+7 y a Ridge en t+1 y t+2. ¿Te parece si lo añadimos en «Diferencias significativas»?
+
+Si estás de acuerdo, aplico los tres cambios en `memoria.tex` y recompilo el PDF. Estás en `main`, así que antes habría que crear una rama.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-12 09:31:11 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+aplica los arreglos ene sta misma rama
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+He aplicado los tres cambios en `memoria.tex`, en `main`, y he recompilado `memoria.pdf`. Compila sin errores, **sigue en 15 páginas** y, comparado con el PDF anterior, solo cambian esas tres frases:
+
+1. **Métodos, Diebold-Mariano:** los p-valores que se toman con cautela son ahora «los que están entre 0,01 y 0,05», en lugar de «los cercanos a 0,05».
+2. **Test, «Diferencias significativas»:** con la corrección de Holm, la ventaja del SVR sobre LightGBM solo se mantiene de t+5 a t+7, y sobre Ridge, en los dos primeros días.
+3. **Posibles mejoras:** en el test, Ridge y el SVR tienden a pasarse y LightGBM a quedarse corto. También dice que combinarlos habría que comprobarlo con datos nuevos.
+
+- **Avisa a Pablo del segundo cambio,** porque es una frase nueva en su sección. El mensaje que te preparé le preguntaba si añadirla: dile que ya está puesta, por si quiere cambiarla.
+- **Los p-valores con Holm no salen en ningún notebook.** Los calculé aparte, a partir de los estadísticos de la sección 5.5 de `comparacion_modelos.ipynb`. Si os preguntan en la entrevista, se obtienen con `multipletests(p, method="holm")` sobre los 7 p-valores de cada pareja. Conviene añadir esa celda al notebook para que el dato se pueda reproducir.
+
+No he hecho commit. Quedan sin subir `memoria.tex`, `memoria.pdf` y tu registro de IA.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-12 09:33:13 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+revisa todo lo que he hecho yo, por si hay aerroes, si son leves arreglalos, si son más graves, dímelo y los miro yo
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+*Los textos que propongo para la memoria están escritos para el profesorado que la evalúa.*
+
+El código está bien y las cifras de LightGBM coinciden con tu notebook, pero **dos explicaciones de la memoria no cuadran con tus datos**. Esas te las dejo a ti. Lo leve ya está corregido, sin commit, y la memoria sigue en 15 páginas.
+
+He reproducido los tres LightGBM finales y dan el mismo MAE. No he repetido las búsquedas de hiperparámetros ni he vuelto a usar el test.
+
+## Para que lo mires tú
+
+**1. Por qué ayuda la diferenciación** ([memoria.tex:558](practica2_demanda_electrica/docs/memoria.tex#L558)). Dices que sin ella los árboles «no pueden seguir la bajada de la demanda de 2022», pero:
+
+- Solo 3 de los 364 días de 2022 quedan fuera del rango que el modelo había visto.
+- El recursivo sin diferenciar casi no tiene sesgo (ME de −33 MW). En enero y noviembre, dos de los tres meses con más bajada, se queda corto en vez de pasarse.
+- Lo que más mejora es la forma de la semana: sin contar el error medio de cada semana, el MAE baja de 998 a 771 MW.
+
+Diferenciar sigue siendo la decisión correcta; lo que falla es el motivo. Os lo pueden preguntar, porque el EDA concluye que no hace falta diferenciar. Te propongo:
+
+> Sin diferenciar, el recursivo por defecto (1.402 MW) ni siquiera llega al naïve estacional; con la diferenciación, los dos modelos lo mejoran. El motivo habitual es que un árbol no puede salirse del rango que vio al entrenar, pero aquí casi no influye: solo 3 de los 364 días de 2022 quedan fuera, y el sesgo es pequeño (ME de −33 MW). Lo que cambia es que el modelo parte del último valor real y solo aprende el cambio de cada día, y así acierta mejor la forma de la semana.
+
+**2. Por qué el recursivo no acumula más error que el directo** ([memoria.tex:648](practica2_demanda_electrica/docs/memoria.tex#L648)). Lo explicas con que cada modelo del directo tiene pocos datos, pero entrena con casi las mismas filas que el recursivo (716 frente a 722). La razón es que, con la serie diferenciada, **el directo también acumula error**: cada modelo predice el cambio de su día, y skforecast suma los cambios hasta t+7. Además, la ventaja del recursivo en t+6 y t+7 deja de ser significativa con la corrección de Holm. Te propongo:
+
+> La diferencia es significativa en t+6 y t+7 (Diebold-Mariano, p = 0,01), pero deja de serlo con la corrección de Holm (p = 0,07 y 0,08). Al diferenciar la serie, el directo también acumula error: cada modelo predice el cambio de su día, y skforecast suma los cambios hasta llegar a t+7. Por eso pierde aquí su ventaja.
+
+Las mismas ideas se repiten en las líneas 221, 371, 1028 y 1045 de la memoria (la última es de Enzo) y en las líneas 73, 81 y 129 de [evolucion_planteamiento.md](practica2_demanda_electrica/docs/evolucion_planteamiento.md#L73). Los 3 días de 364 y los p-valores de Holm no salen en tu notebook, así que habría que añadir una celda que los calcule.
+
+**3. El 16 % que empeora LightGBM en el test** (para hablarlo con Pablo y Enzo). La memoria lo atribuye a su sobreajuste (4,2), que se mide a un día vista ([memoria.tex:902](practica2_demanda_electrica/docs/memoria.tex#L902)). A esa distancia solo empeora un 4 % (de 508 a 527 MW), menos que Ridge (8 %). Donde falla es a siete días: un 25 % (de 1.165 a 1.455 MW). Eso encaja mejor con la acumulación del punto 2.
+
+## Lo que he corregido
+
+- **«Lo que se ha aprendido» (léelo, porque cambia la conclusión):** decía que ajustar los hiperparámetros «mejora mucho menos» que elegir las variables. Es así en el directo (11 MW), pero en el recursivo, tu modelo elegido, baja 119 MW, frente a los 165 MW del calendario y el festivo.
+- **Calidad de los datos:** 1.887 y 1.363 MW eran el sesgo, pero se comparaban con errores medios. Ahora pone 1.955 y 1.459 MW.
+- **Selección con RFECV:** he quitado «porque solo mira el modelo del paso 1», también en tu notebook y en el documento de decisiones. Con otras cinco muestras aleatorias el directo no quita el festivo, así que la causa no es esa.
+- **Limitación nueva:** la lista de festivos no incluye los nacionales que caen en domingo, como el 25 de diciembre de 2022, en el que LightGBM se pasa 2.685 MW. No cambiaría la lista ahora, porque habría que repetir los tres modelos y el test.
+- **Matices:** la curva de sobreajuste solo mide a un día vista, el MASE se escala con 2021 y 2022, y la temperatura prevista tiene error, a diferencia del calendario.
+- **Pendientes sin cerrar:** había cuatro en [evaluacion.ipynb](practica2_demanda_electrica/src/evaluacion.ipynb), dos en el documento de decisiones y dos en comentarios del código. En los `.py` solo he tocado comentarios y un docstring.
+
+## Lo que queda
+
+- **Tu registro de IA, lo más urgente:** las 8 entradas tienen el análisis crítico pendiente, y es parte obligatoria del informe de IA. La tabla de herramientas estaba vacía y he puesto Claude Code. Si usaste otra herramienta u otras conversaciones, añádelas. La tabla de Enzo también está vacía.
+- **Por si te preguntan:** Ridge y el SVR seleccionan variables solo con 2021, y tú con 2021 y 2022, que incluye la validación. No cambia nada, porque con solo 2021 la selección también empeora el error y se rechazaría.
+- **No es tuyo, pero avisa:**
+  - El [README](practica2_demanda_electrica/README.md#L96) no lista los notebooks de Pablo y Enzo ni la memoria, y dice que el orden para ejecutarlos «se añadirá cuando estén creados».
+  - En la primera página, «Red» sale como «R Ed». Se arregla con `\IEEEPARstart{R}{}ed` ([memoria.tex:56](practica2_demanda_electrica/docs/memoria.tex#L56)).
+  - En el EDA de la memoria queda suelto un «(Sección III).» ([memoria.tex:183](practica2_demanda_electrica/docs/memoria.tex#L183)), y las conclusiones de [eda.ipynb](practica2_demanda_electrica/src/eda.ipynb) dan un estadístico ADF de −3,488, distinto del −3,17 de su propia salida y de la memoria.
+
+¿Quieres que aplique los textos de los puntos 1 y 2 en la memoria y en el documento de decisiones, y que añada a tu notebook de LightGBM la celda que calcula esas cifras? Los he probado en una copia y la memoria sigue en 15 páginas.
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-12 10:02:14 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+lo que propones lo veo bien, incluso lo que no es mío, arreglalo todo, más tarde completaré yo el análisis crítico
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+*Los textos de la memoria y del README están escritos para el profesorado que evalúa la práctica.*
+
+Está todo aplicado, sin commit. La memoria compila sin errores y sigue en 15 páginas. No he repetido el test ni las búsquedas de hiperparámetros.
+
+## El ADF estaba mal en la memoria, no en las conclusiones del EDA
+
+Te lo señalé como si el valor raro fuera el −3,488 de las conclusiones, y es el correcto. Desde un cambio del 8 de diciembre (commit 73bd9d4), la celda 26 de [eda.ipynb](practica2_demanda_electrica/src/eda.ipynb) no rellenaba las horas sin demanda, así que cuatro días llevaban la media de solo 7 horas nocturnas.
+
+He corregido la celda, y la serie ya es idéntica a la de la tabla común. En la memoria cambian la media (de 29.045 a 29.054 MW), el ADF (de −3,17 a −3,49), la p de la correlación (de 0,37 a 0,30) y el histograma. Las conclusiones del EDA se mantienen, y a los modelos no les afecta porque usan la tabla común.
+
+## Lo tuyo
+
+- **Memoria y documento de decisiones:** los puntos 1 y 2, en todos los sitios donde se repetían. He precisado que el sesgo de −33 MW es el del recursivo, porque el directo sin diferenciar tenía −269 MW ([memoria.tex:562](practica2_demanda_electrica/docs/memoria.tex#L562)).
+- **[modelos_rodrigo.ipynb](practica2_demanda_electrica/src/modelos_rodrigo.ipynb), sección 2:** una celda recorre 2022 semana a semana y cuenta los días fuera del rango visto hasta entonces (3 de 364). Después separa el error de cada semana en su media («nivel») y lo que queda al quitarla («forma»). Al diferenciar el recursivo, la forma baja de 998 a 771 MW y el nivel, de 1.006 a 922 MW.
+- **El mismo notebook, sección 9:** otra celda corrige por Holm las 7 p de cada pareja con `multipletests`. Ninguna diferencia con el directo sigue siendo significativa.
+
+Las dos celdas salen sin número porque las he ejecutado aparte, con tus tres modelos reconstruidos (dan el mismo MAE). No ejecutes el notebook entero: tarda más de hora y media y cambiarían los tiempos que cita la memoria.
+
+## Lo que he tocado de Pablo y Enzo
+
+| De | Dónde | Qué cambia |
+|---|---|---|
+| Pablo | Memoria: [«Generalización»](practica2_demanda_electrica/docs/memoria.tex#L906), V-C y V-D | El 16 % que empeora LightGBM ya no se atribuye a su sobreajuste, sino a los días más lejanos |
+| Pablo | [comparacion_modelos.ipynb](practica2_demanda_electrica/src/comparacion_modelos.ipynb), conclusiones del test | Lo mismo, y qué ventajas del SVR se mantienen con Holm (solo texto) |
+| Pablo | [README](practica2_demanda_electrica/README.md#L103) | Los notebooks que faltaban, la memoria y el orden de ejecución |
+| Enzo | [eda.ipynb](practica2_demanda_electrica/src/eda.ipynb) | La celda 26 y las salidas que dependen de ella, que quedan sin número de ejecución |
+| Enzo | Memoria: [EDA](practica2_demanda_electrica/docs/memoria.tex#L128) y primera página | Las cifras de arriba, el «(Sección III).» suelto y «Red Eléctrica» |
+| Enzo | Memoria: [V-B](practica2_demanda_electrica/docs/memoria.tex#L979) y V-D | Las frases sobre LightGBM, por los puntos 1 y 3 |
+
+Un cambio no estaba en mi propuesta: en el EDA de la memoria, «distribuye normal» ahora es «se parece a una normal», porque el test de Shapiro-Wilk rechaza la normalidad (p = 0,0005).
+
+## Lo que queda
+
+- **Registro de Enzo, lo más urgente:** tiene los 80 análisis críticos pendientes y la tabla de herramientas vacía. Las reglas del registro no me dejan editarlo, así que tiene que rellenarlo Enzo. La entrega es mañana a las 24:00.
+- **Tu registro:** te quedan 9 análisis críticos, contando el de esta petición.
+- **Commits:** hay 12 archivos sin subir. Antes, pregunta a Pablo y a Enzo si tienen cambios sin subir en los mismos archivos, y haz varios commits por tema en lugar de uno grande.
+- **Documento de decisiones:** [evolucion_planteamiento.md](practica2_demanda_electrica/docs/evolucion_planteamiento.md) no tiene sección del SVR ni de la comparación final.
+
+¿Quieres que añada al documento de decisiones una sección corta del SVR y otra de la comparación final y el test, con las cifras que ya están en los notebooks?
+````
+
+**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+
+---
+
+## 2026-12-12 10:21:54 +0100 · Claude Code (extensión de VS Code)
+
+- **Captura:** manual
+
+**Prompt literal**
+
+````text
+añádelo también
+````
+
+**Modelo:** Claude Opus 5.5 (claude-opus-5-5)
+
+**Respuesta final**
+
+````markdown
+*Las secciones nuevas están escritas para el profesorado y para el grupo, igual que el resto del documento de decisiones.*
+
+Ya están añadidas en [evolucion_planteamiento.md](practica2_demanda_electrica/docs/evolucion_planteamiento.md), sin commit:
+
+- **[Sección 8, modelo SVR](practica2_demanda_electrica/docs/evolucion_planteamiento.md#L86):** sigue el formato de las de Ridge y LightGBM, desde el modelo elegido y las variables hasta el sobreajuste y el sesgo.
+- **[Sección 9, comparación final y test](practica2_demanda_electrica/docs/evolucion_planteamiento.md#L101):** una tabla con la validación y otra con el test. Explica por qué se eligió el SVR antes de ver 2023, qué ventajas se mantienen con la corrección de Holm y dónde falla.
+- **Tabla de opciones descartadas:** 11 filas nuevas, 9 del SVR y 2 de por qué no se eligieron Ridge ni LightGBM.
+
+Las cifras salen de los notebooks de Enzo y Pablo. Las de validación de los modelos elegidos las he contrastado también con los CSV de `resultados/`. No he vuelto a usar el test.
+
+**Para que se lo digas a Enzo y a Pablo:**
+
+- **A [svr.ipynb](practica2_demanda_electrica/src/svr.ipynb) le falta una salida.** La celda que compara 7, 14 y 21 retardos no tiene guardado el resultado, aunque el texto y la memoria citan sus cifras. La he ejecutado aparte y coinciden (852, 826 y 841 MW). No he tocado el notebook: Enzo debería ejecutarlo y guardarlo.
+- **Que lean las secciones 8 y 9,** porque describen su trabajo. He puesto el 10 de diciembre en las dos por la fecha de los commits; si lo decidisteis otro día, cambiadla.
+
+Siguen siendo 12 archivos sin subir, y ahora te quedan 10 análisis críticos con el de esta petición.
 ````
 
 **Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
