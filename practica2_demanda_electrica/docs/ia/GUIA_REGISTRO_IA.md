@@ -7,7 +7,7 @@ Este registro es solo de la práctica 2: el de la práctica 1 está en `practica
 Cada miembro tiene su propio archivo, así que nadie pisa el trabajo de los demás ni aparecen conflictos de git:
 
 - [Pablo](registro_ia_pablo.md)
-- [Enzo](registro_ia_enzo.md)
+- [Enzo](registro_ia_enzo_resumen.md)
 - [Rodrigo](registro_ia_rodrigo.md)
 
 ## Qué tiene que hacer cada persona
