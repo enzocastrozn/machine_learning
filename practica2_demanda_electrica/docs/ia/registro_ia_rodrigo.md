@@ -10,6 +10,8 @@ Cómo funciona este registro: [GUIA_REGISTRO_IA.md](GUIA_REGISTRO_IA.md).
 
 ## Prompts
 
+Los análisis críticos de las entradas del 28/11 al 12/12 los redacté con ayuda de Claude Code, a partir de las respuestas y del historial de git.
+
 ## 2026-11-28 18:54:05 +0100 · Claude Code (extensión de VS Code)
 
 - **Captura:** manual
@@ -60,7 +62,7 @@ Mejor sube lo que tienes en varios commits pequeños (constantes, `evaluacion.py
 ¿Empiezo por el arreglo de `evaluar_test` y la función de sobreajuste?
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Me sirvió como lista de tareas y acepté casi todo. Lo más importante era que el test se evaluaba distinto que la validación (sin reentrenar), así que comparar los dos errores no habría sido justo. También incorporé los avisos cuando faltan las fechas, el sobreajuste, la carga conjunta de resultados, los tests estadísticos, el error por tipo de día, el tiempo y el MAPE. Los intervalos se quedaron en una prueba con un modelo de ejemplo en `evaluacion.ipynb`.
 
 ---
 
@@ -141,7 +143,7 @@ También he tocado:
 Mi recomendación es empezar por el sobreajuste (lo exige el `AGENTS.md`) y por `cargar_resultados` (lo necesita todo el grupo). El resto puede ir después.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Acepté los arreglos leves y dejé para mí las partes difíciles, que completé en `evaluacion.py` siguiendo las pistas. Una pista estaba mal: proponía sacar el error por tipo de día de las predicciones de `crear_cv`. Como los bloques empiezan siempre en sábado, el día de la semana se mezclaba con el paso del horizonte, y la conclusión de qué día era el peor salía equivocada. Se corrigió después usando un origen por día.
 
 ---
 
@@ -211,7 +213,7 @@ Ya tienes en `evaluacion.py` todo lo de las pistas. Lo que falta está sobre tod
 Si tuviera que elegir, empezaría por el punto 1: los grupos de variables con el calendario (es lo que más puede bajar el error y lo exige el acuerdo) y el sobreajuste de los directos diferenciados.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** La revisión fue útil porque detectó que faltaban cosas que habíamos acordado en grupo (calendario, selección de variables y sobreajuste). Las hice, pero no seguí el consejo de usar `TimeSeriesSplit` en el `RFECV`: `select_features` toma las filas al azar, así que ese corte no respeta el orden temporal. Usé `KFold` barajado, como recomienda skforecast. La propia IA reconoció después que ese consejo era erróneo.
 
 ---
 
@@ -339,7 +341,7 @@ Comenta los resultados en el notebook, no solo las tablas.
 Si te atascas en la pista 2 (la más delicada), enséñame tu versión y la reviso.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Seguí las pistas como guía, pero decidí con los resultados. El calendario y el festivo mejoraron mucho el error y se quedaron. Las otras series con `shift(7)`, las medias móviles, la selección de variables y la búsqueda bayesiana las probé y no las usé en el modelo final, porque empeoraban o no mejoraban a lo que ya tenía. Sí adopté `num_leaves` en lugar de `max_depth`. El ejemplo de `RFECV` con `TimeSeriesSplit` estaba mal, como explico en la entrada anterior.
 
 ---
 
@@ -408,7 +410,7 @@ Sirven para tu análisis crítico del registro:
 - **Error por tipo de día con las predicciones de `crear_cv`.** Para el día de la semana estaba mal: los folds empiezan en sábado y mezclan el día con el paso. Lo detectaste tú.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Acepté las correcciones leves y el aviso importante: mi conclusión de que el viernes era el peor día venía de cómo caían los bloques semanales. Con un origen por día el peor es el lunes, y cambié la conclusión en los dos notebooks. También añadí la sección de LightGBM al documento de decisiones, que faltaba.
 
 ---
 
@@ -488,7 +490,7 @@ compensarse. Habría que comprobarlo con datos nuevos, porque el test ya se ha u
 Si estás de acuerdo, aplico los tres cambios en `memoria.tex` y recompilo el PDF. Estás en `main`, así que antes habría que crear una rama.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Di por buenos los dos cambios de Pablo. La IA confirmó que en el test LightGBM predice de menos (+195 MW) y que la frase de que casi no tenía sesgo solo valía para validación. Me pareció acertado el matiz sobre Diebold-Mariano: sin corregir por las 7 comparaciones, algunas ventajas del SVR parecían más claras de lo que son. Los p-valores con Holm del SVR los calculó aparte y no están en `comparacion_modelos.ipynb`, así que eso queda como limitación.
 
 ---
 
@@ -519,7 +521,7 @@ He aplicado los tres cambios en `memoria.tex`, en `main`, y he recompilado `memo
 No he hecho commit. Quedan sin subir `memoria.tex`, `memoria.pdf` y tu registro de IA.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Apliqué las tres frases propuestas en la memoria y se recompiló sin pasar de las 15 páginas. No añadí al notebook de comparación la celda con los p-valores de Holm que recomendaba.
 
 ---
 
@@ -585,7 +587,7 @@ Las mismas ideas se repiten en las líneas 221, 371, 1028 y 1045 de la memoria (
 ¿Quieres que aplique los textos de los puntos 1 y 2 en la memoria y en el documento de decisiones, y que añada a tu notebook de LightGBM la celda que calcula esas cifras? Los he probado en una copia y la memoria sigue en 15 páginas.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Fue la revisión más útil: dos explicaciones de mi parte sonaban razonables pero los datos no las apoyaban. Ni la diferenciación ayudaba por la bajada de la demanda (solo 3 días de 2022 quedaban fuera del rango visto), ni el directo se libraba de acumular error. Acepté las dos correcciones. En esta respuesta la IA también se equivocó al señalar qué cifra del ADF estaba mal en el EDA, y lo rectificó en la siguiente.
 
 ---
 
@@ -645,7 +647,7 @@ Un cambio no estaba en mi propuesta: en el EDA de la memoria, «distribuye norma
 ¿Quieres que añada al documento de decisiones una sección corta del SVR y otra de la comparación final y el test, con las cifras que ya están en los notebooks?
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Acepté los cambios, incluidos los que afectaban a partes de Pablo y Enzo. El error del ADF estaba en la memoria y no en el EDA, al revés de lo que se había dicho antes: la causa era una celda que no rellenaba las horas sin demanda, y se corrigió. Las cifras nuevas de LightGBM se añadieron como celdas en mi notebook para que se puedan reproducir.
 
 ---
 
@@ -682,6 +684,6 @@ Las cifras salen de los notebooks de Enzo y Pablo. Las de validación de los mod
 Siguen siendo 12 archivos sin subir, y ahora te quedan 10 análisis críticos con el de esta petición.
 ````
 
-**Análisis crítico:** _pendiente (qué se aceptó, qué se rechazó y cómo se corrigió)_
+**Análisis crítico:** Acepté las secciones del SVR y de la comparación final en el documento de decisiones. Resumen el trabajo de Enzo y Pablo con las cifras de sus notebooks, sin volver a usar el test.
 
 ---
