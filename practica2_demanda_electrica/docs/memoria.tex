@@ -292,7 +292,7 @@ Además se dan otras tres métricas, cada una por un motivo:
 \item \textbf{MASE}~\cite{tema3}: El MAE dividido entre el del naïve estacional en 2021 y 2022,
 todo lo anterior al test. Un MASE menor que 1 significa que el modelo se equivoca menos que repetir la semana
 anterior.
-\item \textbf{ME} (error medio, con signo) solo se usa para ver el sesgo: si el modelo tiende sobrepredecir o subpredecir.
+\item \textbf{ME} (error medio, con signo) solo se usa para ver el sesgo: si el modelo tiende a sobrepredecir o subpredecir.
 \end{itemize}
 
 \subsection{Modelos de referencia}
@@ -395,34 +395,35 @@ los resultados de las anteriores, para comprobar si la rejilla se ha quedado cor
 
 \subsubsection{SVR}
 El SVR~\cite{tema2} busca una función lo más plana
-posible que deje la mayoría de los días dentro de la frontera de decisión de anchura \texttt{epsilon} alrededor de la
+posible que deje la mayoría de los días dentro de un «tubo» de anchura \texttt{epsilon} alrededor de la
 demanda real.
-Solo se penalizan los errores que se salen del la frontera, con un peso \texttt{C}.
+Solo se penalizan los errores que se salen del tubo, con un peso \texttt{C}.
 Con el kernel RBF, la predicción de un día se construye a partir de lo que se parece a los días del
 entrenamiento, así que el modelo no es lineal: puede aprender, por ejemplo, que
 un lunes de agosto no es la suma del efecto de «lunes» más «agosto», algo que Ridge no ve.
-El kernel RBF se eligió ya que el lineal está cubierto por
-Ridge, y el polinómico puede dispararse al ser una potencia y no una constante como RBF.
+El kernel RBF se eligió sin compararlo con datos: el lineal ya está cubierto por Ridge, y el
+polinómico puede dispararse con valores alejados de los del entrenamiento, mientras que el RBF está
+acotado entre 0 y 1.
 
 Como el SVR compara los días por distancias, el escalado es obligatorio: sin él, los retardos (unos
-~28.000 MW) taparían por completo al calendario (0 o 1).
+28.000~MW) taparían por completo al calendario (0 o 1).
 La demanda y las exógenas se estandarizan dentro del \textit{forecaster} (\texttt{StandardScaler}),
 y al escalar la demanda, \texttt{epsilon} pasa a medirse en desviaciones típicas (0,1 son unos
-~270 MW).
+270~MW).
 Por la misma razón, el calendario entra en \textit{one-hot}: con el día de la semana como número del 0
 al 6, el domingo quedaría lejos del lunes y cerca del sábado solo por cómo se han numerado los días.
 
 La selección automática usa \texttt{SequentialFeatureSelector} hacia delante: empieza sin variables y
-añade, una a una, la que más baja el error, hasta que ninguna lo baja más de unos ~13 MW (tol=0,005).
+añade, una a una, la que más baja el error, hasta que ninguna lo baja más de unos 13~MW (\texttt{tol} = 0,005).
 Se hace solo con 2021, y como skforecast le pasa las filas desordenadas, su validación interna no es
 temporal (\texttt{cv=3}), así que lo seleccionado se comprueba con el \textit{backtesting}.
 
 Se ajustan a la vez los retardos y los tres hiperparámetros:
 \begin{itemize}
-\item \texttt{C} (cuánto se castigan los errores fuera de la frontera), de 0,1 a 1.000 en escala
+\item \texttt{C} (cuánto se castigan los errores fuera del tubo), de 0,1 a 1.000 en escala
 logarítmica, porque su efecto va por órdenes de magnitud. Un \texttt{C} bajo aplana el modelo, y uno
 alto le deja seguir cada punto del entrenamiento.
-\item \texttt{epsilon} (anchura de la frontera): 0,01, 0,1 y 0,3, unos 27, 270 y 800~MW.
+\item \texttt{epsilon} (anchura del tubo): 0,01, 0,1 y 0,3, unos 27, 270 y 800~MW.
 \item \texttt{gamma} (radio de influencia de cada día en el kernel): el valor por defecto
 (\texttt{"scale"}) y valores fijos de 0,0001 a 0,1.
 \item Retardos: una semana, dos semanas o los que deja la selección automática.
@@ -791,14 +792,14 @@ Se eligen dos semanas porque, además del menor error, tienen menos sesgo: el ME
 7 retardos a $-206$~MW con 14.
 
 \textit{Variantes descartadas.}
-Como se vió en EDA, con \texttt{differentiation=1}, el sesgo casi desaparece (ME de 93~MW, frente a $-206$), pero el error
+Con \texttt{differentiation=1}, el sesgo casi desaparece (ME de 93~MW, frente a $-206$), pero el error
 sube a 1.044~MW, sobre todo a 7 días vista (1.285~MW), porque cada error se arrastra al día siguiente.
 El RMSE pasa de 1.210 a 1.541~MW: algunas semanas tienen errores muy grandes.
 Una media móvil de 7 días da lo mismo que sin ella (826~MW): con dos semanas de retardos, el SVR ya
 recoge el nivel de la última semana.
 
 \textit{Sobreajuste, error por paso y sesgo.}
-El sobreajuste: a un día vista, el error de validación (486~MW) es 1,3 veces el de
+El sobreajuste es pequeño: a un día vista, el error de validación (486~MW) es 1,3 veces el de
 entrenamiento (378~MW).
 La curva de validación de \texttt{C} (Tabla~\ref{tab:svr_curva_c}) lo confirma: con \texttt{C} bajo
 el modelo se queda corto en entrenamiento y en validación, el mínimo de validación está en
@@ -1099,7 +1100,7 @@ error que crece con los días.
 vacaciones, como Navidad o agosto.
 \item Combinar los modelos de distintas familias con un ensemble, si se equivocan en días distintos: en el test, por
 ejemplo, Ridge y el SVR tienden a pasarse y LightGBM a quedarse corto, así que parte del error podría
-compensarse.
+compensarse. Habría que comprobarlo con datos nuevos, porque el test ya se ha usado.
 \end{itemize}
 
 \bibliographystyle{IEEEtran}

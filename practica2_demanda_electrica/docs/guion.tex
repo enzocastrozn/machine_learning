@@ -58,90 +58,69 @@
 
 \begin{document}
 
-{\Huge\bfseries\color{titulo}Guion del vídeo\par}
-\vspace{0.6ex}
-{\LARGE\color{azul}Demanda eléctrica a 7 días\par}
-
-\vspace{1ex}
-El vídeo puede durar 7 minutos como máximo y tenemos que hablar los tres. Este guion dura unos
-\textbf{6:25} a 130 palabras por minuto, el ritmo de nuestro guion de Visión Artificial. Si hablamos más
-despacio, a 120, llega a 6:55. Cada uno tiene su texto en una página.
-
-\section{Turnos y tiempos}
-\begin{tabular}{|L{2cm}|L{2.4cm}|L{8.8cm}|L{1.7cm}|}
-\hline
-\rowcolor{azul}\cab{Quién} & \cab{Diapositivas} & \cab{Qué cuenta} & \cab{Tiempo} \\ \hline
-\textbf{} & 1-9 & Presentación, el problema, los datos y cómo validamos & 2:10 \\ \hline
-\textbf{} & 10-14 & Los tres modelos, el calendario, la demostración y la validación & 2:00 \\ \hline
-\textbf{} & 15-20 & El test, el error de 1 a 7 días, los festivos, la comparación y las mejoras & 2:15 \\ \hline
-\rowcolor{celeste}\textbf{Total} & 20 & & \textbf{6:25} \\ \hline
-\end{tabular}
-
-\section{Antes de grabar}
-\begin{enumerate}[itemsep=0.5ex, topsep=0.5ex, leftmargin=6mm, label=\textcolor{azul}{\bfseries\arabic*.}]
-  \item Abrid \texttt{src/comparacion\_modelos.ipynb} en VS Code, id a la celda de código de la sección
-        5.2 y ejecutad todas las anteriores («Execute Above Cells»). Tarda unos 5 segundos.
-  \item En el vídeo se ejecuta solo la celda de la 5.2, que tarda otros 5 segundos.
-  \item No uséis «Run All»: la sección 5.3 es el test, que se usa una sola vez.
-  \item Ensayad con cronómetro. Si pasáis de 6:45, saltaos las diapositivas 2 y 6: son unos 20 segundos.
-\end{enumerate}
-
 % =====================================================================
-\clearpage
-\section{: diapositivas 1-9 (2:10)}
+\section{Pablo: diapositivas 1-9 (2:15)}
 % =====================================================================
 
-\diapo{1 · Portada}{0:10}{0:10}
+\diapo{1 · Portada}{0:15}{0:15}
 \begin{habla}
-Hola, somos Enzo, Rodrigo y Pablo. Os contamos cómo predecimos la demanda eléctrica de la España
+\accion{Salimos los tres en cámara.}
+
+\textbf{Pablo:} Hola, soy Pablo Sánchez.
+
+\textbf{Rodrigo:} Yo, Rodrigo Martínez.
+
+\textbf{Enzo:} Y yo, Enzo Castro.
+
+\textbf{Pablo:} Os contamos cómo predecimos la demanda eléctrica de la España
 peninsular a siete días.
 \end{habla}
 
-\diapo{2 · Índice}{0:05}{0:15}
+\diapo{2 · Índice}{0:05}{0:20}
 \begin{habla}
 Veremos el problema, la solución, una demostración y las conclusiones.
 \end{habla}
 
-\diapo{3-4 · Predecir 7 días con lo que se sabe hoy}{0:25}{0:40}
+\diapo{3-4 · Predecir 7 días con lo que se sabe hoy}{0:25}{0:45}
 \begin{habla}
 Saber cuánta electricidad se va a consumir ayuda a decidir qué centrales encender y a comprar
 energía con tiempo. Pero solo podemos usar lo que se sabe hoy: la demanda y la generación, hasta
 hoy; el precio, hasta mañana; y el calendario, los siete días.
 \end{habla}
 
-\diapo{5 · Tres años de datos de Red Eléctrica}{0:15}{0:55}
+\diapo{5 · Tres años de datos de Red Eléctrica}{0:15}{1:00}
 \begin{habla}
 Tenemos tres años de datos de Red Eléctrica. En seis días faltaban horas y las rellenamos, casi
 siempre con su propia previsión. El último año, 2023, no lo miramos hasta el final: es el test.
 \end{habla}
 
-\diapo{6 · Sin tendencia clara y con dos máximos al año}{0:20}{1:15}
+\diapo{6 · Sin tendencia clara y con dos máximos al año}{0:20}{1:20}
 \begin{habla}
 Esta es la demanda de cada día. No hay una tendencia clara, pero sí dos máximos al año, en enero y
 en julio. Y de los 18 días más raros, 14 son festivos.
 \end{habla}
 
-\diapo{7 · La demanda se repite cada 7 días}{0:15}{1:30}
+\diapo{7 · La demanda se repite cada 7 días}{0:15}{1:35}
 \begin{habla}
 La autocorrelación compara cada día con los anteriores. Los picos salen cada siete días: un lunes se
 parece al lunes anterior. Por eso los modelos miran, como mínimo, una semana atrás.
 \end{habla}
 
-\diapo{8-9 · De los datos al modelo final}{0:40}{2:10}
+\diapo{8-9 · De los datos al modelo final}{0:40}{2:15}
 \begin{habla}
 Juntamos los datos en una tabla con una fila por día, y cada modelo recibe la demanda pasada y el
 calendario. Validamos como se usaría en la realidad: en cada semana de 2022, el modelo se entrena
 con todo lo anterior y predice los siete días siguientes. Y 2023 se usa una sola vez, al final.
 Medimos el error medio, el MAE, y hay que ganar a una referencia: repetir la semana anterior. Sigue
-X
+Rodrigo.
 \end{habla}
 
 % =====================================================================
 \clearpage
-\section{: diapositivas 10-14 (2:00)}
+\section{Rodrigo: diapositivas 10-14 (2:00)}
 % =====================================================================
 
-\diapo{10 · Tres modelos que aprenden de forma distinta}{0:25}{2:35}
+\diapo{10 · Tres modelos que aprenden de forma distinta}{0:25}{2:40}
 \begin{habla}
 Comparamos tres modelos muy distintos. Ridge suma el efecto de cada variable. LightGBM encadena
 árboles pequeños, y cada uno corrige a los anteriores. El SVR se fija en los días del pasado más
@@ -149,14 +128,14 @@ parecidos al que predice. Los tres son recursivos: la predicción de mañana sir
 pasado mañana.
 \end{habla}
 
-\diapo{11 · El calendario es la información que más ayuda}{0:25}{3:00}
+\diapo{11 · El calendario es la información que más ayuda}{0:25}{3:05}
 \begin{habla}
 Aquí se ve cómo baja el error con cada decisión. La información que más ayuda es el calendario: en
 Ridge, el error baja más de un tercio. LightGBM, además, mejora si predice el cambio de un día a
 otro. El precio y la generación no ayudan: quedan fuera.
 \end{habla}
 
-\diapo{12 · Demostración}{0:45}{3:45}
+\diapo{12 · Demostración}{0:45}{3:50}
 \begin{habla}
 Vamos a verlo en marcha.
 
@@ -178,7 +157,7 @@ guardado, así que son los modelos que llevamos al test.
 \accion{Vuelve a las diapositivas.}
 \end{habla}
 
-\diapo{13-14 · En validación, los tres empatan}{0:25}{4:10}
+\diapo{13-14 · En validación, los tres empatan}{0:25}{4:15}
 \begin{habla}
 En validación, los tres ganan con claridad a la referencia, pero entre ellos no hay una diferencia
 significativa. Elegimos el SVR antes de mirar 2023: es el mejor en las cuatro métricas y apenas
@@ -190,35 +169,35 @@ sobreajusta. Enzo os cuenta qué pasó en el test.
 \section{Enzo: diapositivas 15-20 (2:15)}
 % =====================================================================
 
-\diapo{15 · En 2023, el SVR vuelve a ser el mejor}{0:35}{4:45}
+\diapo{15 · En 2023, el SVR vuelve a ser el mejor}{0:35}{4:50}
 \begin{habla}
 En 2023, el SVR vuelve a ser el mejor. Se equivoca 866 megavatios de media, un 3\,\% de la demanda:
 un 37\,\% menos que repetir la semana anterior. Y es el que menos empeora respecto a la validación:
 un 3\,\%, frente al 10 de Ridge y el 16 de LightGBM.
 \end{habla}
 
-\diapo{16 · El SVR es el mejor de 1 a 7 días vista}{0:20}{5:05}
+\diapo{16 · El SVR es el mejor de 1 a 7 días vista}{0:20}{5:10}
 \begin{habla}
 Cuanto más lejos está el día, más cuesta acertar. El error del SVR, en azul, sube poco a poco, pero
 siempre es el más bajo. LightGBM, en verde, empeora tanto que a siete días ya es peor que la
 referencia, en rojo.
 \end{habla}
 
-\diapo{17 · Sigue bien la demanda, pero falla en los festivos}{0:25}{5:30}
+\diapo{17 · Sigue bien la demanda, pero falla en los festivos}{0:25}{5:35}
 \begin{habla}
 En negro está la demanda real de 2023. A un día vista, en azul, la seguimos muy de cerca; a siete,
 en naranja, nos separamos en los cambios bruscos, como en Semana Santa. El punto débil son los
 festivos: el error es casi el doble que el resto de días.
 \end{habla}
 
-\diapo{18 · El SVR equilibra error, coste y robustez}{0:20}{5:50}
+\diapo{18 · El SVR equilibra error, coste y robustez}{0:20}{5:55}
 \begin{habla}
 En conjunto, el SVR es el más equilibrado: tiene el menor error, se valida en poco más de un segundo
 y apenas sobreajusta. A cambio, es difícil de interpretar. Si hubiera que explicar el modelo,
 elegiríamos Ridge.
 \end{habla}
 
-\diapo{19 · Límites y posibles mejoras}{0:30}{6:20}
+\diapo{19 · Límites y posibles mejoras}{0:30}{6:25}
 \begin{habla}
 ¿Qué límites tiene? Falla más en los festivos, predice algo de más y solo hay tres años de datos.
 Para mejorarlo añadiríamos la temperatura prevista, los puentes y las vacaciones, y probaríamos a
@@ -226,7 +205,7 @@ combinar los modelos. Nos quedamos con una idea: con el pasado de la demanda y e
 se equivoca un 37\,\% menos que repetir la semana anterior.
 \end{habla}
 
-\diapo{20 · Gracias}{0:05}{6:25}
+\diapo{20 · Gracias}{0:05}{6:30}
 \begin{habla}
 Muchas gracias.
 \end{habla}
