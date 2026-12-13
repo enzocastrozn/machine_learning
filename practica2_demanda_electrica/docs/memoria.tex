@@ -132,12 +132,14 @@ El análisis usa solo 2021 y 2022 (730 días) de la tabla diaria ya corregida.
 La demanda media es de 29.054~MW, con un mínimo de 20.692~MW (25 de diciembre de 2022) y un máximo
 de 36.930~MW (12 de enero de 2021).
 
-\textit{Tendencia y Estacionalidad}
-La descomposición aditiva con período de 7 días arroja una tendencia de (0,89) y una fuerza estacional de 0,87 (en escala 0 a 1), estos valores se contrastan con los siguientes métodos:
-1. Mediante la media móvil de 6 meses y de 1 año, se visualiza en la (Fig.~\ref{fig:eda}) que la serie no presenta una tendencia pronunciada,
-por lo que se descarta.
-2. Mediante la ACF se visualizan picos cada 7 días (Fig.~\ref{fig:eda_acf}), con lo que se comprueba que la demanda se parece a la del mismo día de la semana
-anterior y se justifica que se utilicen ciclos de 7 días en los modelos.
+\textit{Tendencia y estacionalidad.}
+La descomposición aditiva con periodo de 7 días da una fuerza estacional de 0,87 (de 0 a 1): el
+ciclo semanal domina la serie. La fuerza de la tendencia también es alta (0,89), pero con un periodo
+de 7 días esa componente recoge todo lo que no es semanal, incluido el ciclo anual.
+Las medias móviles de 6 meses y de un año (Fig.~\ref{fig:eda}) muestran una ligera bajada
+($-2{,}6$~\% de 2021 a 2022), sin una tendencia marcada.
+La ACF tiene picos en los múltiplos de 7 (Fig.~\ref{fig:eda_acf}): la demanda se parece a la del
+mismo día de la semana anterior, lo que justifica usar ciclos de 7 días en los modelos.
 
 \begin{figure}[H]
 \centering
@@ -163,11 +165,10 @@ Con solo dos años, este patrón es menos seguro que el semanal.
 \textit{Estacionariedad y transformaciones.}
 El test ADF rechaza que la serie no sea estacionaria (estadístico $-3{,}49$; p = 0,008), así que no es
 necesario diferenciarla.
-Tampoco hace falta una transformación de potencia, ya que la variabilidad de un día a otro no depende del
-nivel de aumento/disminución de la demanda 
-(el coeficiente de correlación mensual de la demanda en la serie original es, r = 0,22; p = 0,30).
-El logaritmo ($r = -0{,}45$) y la raíz cuadrada ($r = -0{,}14$) arrojan relación inversa y no son representativos.
-Box-Cox ($r = 0{,}56$) genera variabilidad aún mayor, por lo que no funciona la transformada en este caso para disminuir el nivel.
+Tampoco hace falta una transformación de potencia: mes a mes, la variación de un día a otro apenas
+depende del nivel de la demanda ($r = 0{,}22$; p = 0,30).
+El logaritmo ($r = -0{,}45$) y la raíz cuadrada ($r = -0{,}14$) invierten esa relación, y Box-Cox
+($r = 0{,}56$) la refuerza, así que ninguna estabiliza mejor la varianza que la serie original.
 
 \textit{Días atípicos.}
 Se marcaron los días cuyo residuo de la descomposición se aparta más de 3 desviaciones típicas
@@ -179,9 +180,10 @@ y el 26 de diciembre de 2022, festivo en varias comunidades), y solo uno se desv
 Los festivos son, por tanto, la principal fuente de error que no explica el ciclo semanal.
 
 \textit{Relación con otras variables.}
-La demanda está correlacionada con la generación total (0,72) y precio spot (0,10) en caso de generar un modelo multivariante, 
-pero su utilidad se decide con el \textit{backtesting} (Sección~\ref{sec:metodos}).
-Finalmente, en cuanto a la distribución, se parece a una normal sin diferenciar (Fig.~\ref{fig:eda_hist}).
+La demanda está muy correlacionada con la generación total (0,72) y apenas con el precio
+\textit{spot} (0,10). Son las candidatas para un modelo multivariante, pero su utilidad se decide con
+el \textit{backtesting} (Sección~\ref{sec:metodos}).
+Su distribución se parece a una normal (Fig.~\ref{fig:eda_hist}).
 
 \begin{figure}[H]
 \centering
@@ -201,8 +203,8 @@ Del análisis de los datos salen los problemas que se tratan en la Sección~\ref
 \item Frecuencias distintas: la demanda y los precios son horarios, la generación es diaria y se
 predice por días.
 \item Horas sin demanda real en 6 días y días incompletos en otras columnas.
-\item Variables históricas pero cuyo valor no se permite utilizar para predecir en los 7 días siguientes
-la generación se mide cuando ocurre (se conoce hasta t), el precio se fija el día anterior (hasta t+1) y no se puede contar con la demanda prevista y la programada para todo el horizonte.
+\item Variables históricas pero cuyo valor no se permite utilizar para predecir en los 7 días siguientes:
+la generación se mide cuando ocurre (se conoce hasta $t$), el precio se fija el día anterior (hasta $t+1$) y no se puede contar con la demanda prevista y la programada para todo el horizonte.
 \item Estacionalidad semanal y anual, festivos y una demanda que cambia de nivel de un año a otro.
 \item Pocos datos: tres años, unos 700 días para entrenar y validar.
 \end{itemize}
@@ -285,7 +287,7 @@ entre sí.
 \subsection{Métricas de evaluación}
 Los modelos y sus hiperparámetros se eligen por el \textbf{MAE} (error absoluto medio, en MW): es el
 error medio de un día, en la misma unidad que la demanda y fácil de interpretar.
-Además se dan otras tres métricas, cada una por un motivo:
+Además se dan otras métricas, cada una por un motivo:
 \begin{itemize}
 \item \textbf{RMSE}: Castiga más los errores grandes, que son los que pueden poner en apuros a la red.
 \item \textbf{MAPE}: El error en porcentaje de la demanda, fácil de comunicar.
@@ -332,7 +334,7 @@ Se descartaron otras familias: la regresión lineal sin penalizar (con retardos 
 los coeficientes resultan inestables), random forest y XGBoost (de la misma familia que LightGBM), las
 redes neuronales (con unos 700 días hay poco que ganar y dependen de la semilla), los modelos
 estadísticos como ARIMA (fuera del enfoque de \textit{machine learning} del curso) y los modelos
-preentrenados (ya que no tienen hiperparámetros que ajustar, se descartan al ser uno de los objetivos de la práctica).
+preentrenados (no tienen hiperparámetros que ajustar, y ajustarlos es uno de los objetivos de la práctica).
 
 \subsubsection{Ridge}
 
@@ -560,7 +562,7 @@ Sin diferenciar, el recursivo por defecto (1.402~MW) ni siquiera llega al naïve
 diferenciación, los dos modelos lo mejoran.
 El motivo habitual es que un árbol no puede salirse del rango que vio al entrenar, pero aquí casi no
 influye: solo 3 de los 364 días de 2022 quedan fuera, y el sesgo del recursivo es pequeño (ME de
-$-33$~MW).
+$-33$~MW sin diferenciar).
 Lo que cambia es que el modelo parte del último valor real y solo aprende el cambio de cada día, y así
 acierta mejor la forma de la semana.
 A partir de aquí todos los LightGBM están diferenciados.
@@ -807,7 +809,7 @@ el modelo se queda corto en entrenamiento y en validación, el mínimo de valida
 entrenamiento sigue bajando, pero el de validación sube, es decir, el modelo empieza a seguir el ruido.
 El error crece de 486~MW a un día vista a 1.023~MW a siete días.
 El mayor salto es de $t+1$ a $t+2$ (240~MW más), el primer paso en el que el recursivo usa una
-predicción suya como dato. El SVR predice de más (ME de $-206$~MW) en promedio (errores diarios real - predicción)
+predicción suya como dato. El SVR predice de más (ME de $-206$~MW; el error es real menos predicción).
 
 \begin{table}[H]
 \caption{SVR: curva de validación de \texttt{C}. MAE (MW) a un día vista, con el resto de
@@ -872,8 +874,8 @@ Naïve & 2.039 & 2.700 & 7,55 & 1,62 & $-1.025$ & 1.329 & -- \\
 \subsection{Evaluación final en test}\label{sec:test}
 El test (2023) se usó una sola vez, con los modelos ya congelados y el SVR elegido por el grupo antes
 de verlo (Sección~\ref{sec:discusion}).
-Se evaluaron también Ridge y LightGBM, para comprobar si el empate de validación se mantenía, y los dos
-modelos de referencia.
+Se evaluaron también Ridge y LightGBM, para comprobar si el empate de validación se mantenía, y el naïve 
+estacional.
 Antes se comprobó que los modelos reconstruidos arrojan exactamente el mismo MAE de validación que el que se
 guardó.
 El test usa un origen cada día, así que su MAE se compara con el de validación calculado de la misma
@@ -902,14 +904,13 @@ es el mejor en los 7 pasos del horizonte, de 477~MW a un día vista a 1.067~MW a
 (Fig.~\ref{fig:test_pasos}).
 
 \textit{Generalización.}
-De 2022 a 2023, el error del SVR sube un 3~\%, lo mismo que el del naïve estacional (4~\%): 2023 es
-algo más difícil de predecir para todos los modelos, pero el SVR sigue siendo el mejor.
+De 2022 a 2023, el error del SVR sube un 3~\%, lo mismo que el del naïve estacional (4~\%), que no se entrena:
+ 2023 es algo más difícil de predecir para todos los modelos, pero el SVR sigue siendo el mejor.
 Ridge empeora un 10~\% y LightGBM, un 16~\%.
 El sobreajuste de LightGBM (4,2) no lo explica, porque se mide a un día vista y a esa distancia solo
 empeora un 4~\% (de 508 a 527~MW).
 Empeora sobre todo a varios días vista, un 25~\% a siete (de 1.165 a 1.455~MW, ya peor que los 1.368~MW
-del naïve estacional), lo que encaja con que va sumando los cambios que predice. Cabe mencionar que 
-el naïve no se entrena, así que su subida refleja la dificultad del año.
+del naïve estacional), lo que encaja con que va sumando los cambios que predice.
 
 \begin{figure}[H]
 \centering
@@ -1023,7 +1024,7 @@ LightGBM:
 \item El calendario, y sobre todo el día de la semana, es lo que más usa LightGBM para predecir (el día
 de la semana es entre el 77 y el 86~\% de la ganancia). Ajustar los hiperparámetros apenas mejora el
 directo (11~MW menos), pero en el recursivo sí cuenta: baja el error 119~MW, frente a los 165~MW que
-bajan el calendario y el festivo.
+bajan el calendario y el festivo con hojas de 5 días.
 \item Un árbol solo predice valores parecidos a los que vio al entrenar. Al predecir el cambio respecto
 al día anterior (la diferenciación), en lugar de la demanda, parte del último valor real y el error por
 defecto baja de 1.402 a 1.144~MW.
@@ -1082,8 +1083,8 @@ demanda es su propio pasado y el calendario.
 \begin{itemize}
 \item Solo hay tres años de datos: no se pueden usar retardos de un año, y con 52 bloques de
 validación muchas diferencias entre modelos no son significativas.
-\item Los festivos son los días peor predichos. La lista arrojada en el método "holidays.Spain" tampoco incluye los nacionales que caen en domingo, como
-el 25 de diciembre de 2022, el día de menor demanda de 2021 y 2022.
+\item Los festivos son los días peor predichos, y la lista de \texttt{holidays} no incluye los nacionales que 
+caen en domingo, como el 25 de diciembre de 2022, el día de menor demanda de 2021 y 2022.
 \item La validación se ha usado para elegir variables e hiperparámetros, así que su error es algo
 optimista; la estimación sin sesgo es la del test.
 \item El modelo final predice de más (ME de $-161$~MW en el test), probablemente porque la demanda bajó
